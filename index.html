@@ -448,7 +448,7 @@ applyLang();
 $('lang').addEventListener('click',()=>{EN=!EN;try{localStorage.setItem('nc-lang',EN?'en':'ar')}catch(e){}applyLang();if(LAST)build(LAST.w,LAST.aq,LAST.ts,LAST.mw);pushUI()});
 const VAPID='BBNMQ7XpZNkUKx8NjhzefUdE9TW-ozmDJVKv7R6bGcclLnVywx57NdwsW_jKyMdZ_2Bu7M9fYdLjjQcCgopR8Qk';
 const b64u=s=>{const r=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-const MAILBOX='';
+const MAILBOX='https://script.google.com/macros/s/AKfycbyzaqxyjzjSYeBlROSHkxIjYtteeTlGDszYxH5PS8dqtG4ILQcy0uEi_btbz951ZJHo/exec';
 /* Seals this phone's code so that only the hourly checker can open it, then leaves it in the mailbox. */
 const u64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function seal(text){
