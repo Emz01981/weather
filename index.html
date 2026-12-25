@@ -69,6 +69,7 @@ button{font:inherit;color:inherit}
   <div><b data-k="ttl">طقس التجمع الخامس</b><span id="upd" data-k="load">جارِ التحميل…</span></div>
   <div class="btns"><button class="ref lang" id="lang" aria-label="Language">EN</button><button class="ref" id="ref" aria-label="تحديث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button></div>
 </header>
+<div id="pntop"><section class="card pn" id="pn" hidden><b data-k="pnh">تنبيهات الخطر على الموبايل</b><p id="pnmsg"></p><div id="pnb"></div></section></div>
 
 <style>
 .hero{position:relative;border-radius:24px;overflow:hidden;height:clamp(280px,70vw,360px);background:var(--deep)}
@@ -196,14 +197,14 @@ details.more[open] summary::after{content:"−"}
 .err{background:#3a1f27;border:1px solid var(--bad);border-radius:14px;padding:12px;margin-top:12px;display:none}
 </style>
 <style>
-.pn{margin-top:26px;padding:16px}
+.pn{padding:16px}#pntop .pn{margin:0 0 12px;border-color:var(--ok)}#pnlow .pn{margin-top:26px}
+.pn.on b{display:none}.pn.on p{margin:0}
 .pn b{font-size:17px}
 .pn p{margin:6px 0 10px;color:var(--mute);font-size:15px}
 .pbtn{min-height:44px;padding:10px 16px;border-radius:12px;border:0;background:var(--ok);color:#0a1c26;font-weight:700;cursor:pointer;margin:6px 0 0;margin-inline-end:8px}
 .pbtn.sec{background:var(--deep);color:var(--ink);border:1px solid var(--line)}
-.pn textarea{width:100%;margin-top:10px;font:12px/1.4 ui-monospace,monospace;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;direction:ltr}
 </style>
-<section class="card pn"><b data-k="pnh">تنبيهات على الموبايل</b><p id="pnmsg"></p><div id="pnb"></div><textarea id="pnc" rows="4" readonly hidden></textarea></section>
+<div id="pnlow"></div>
 
 <details class="card more">
   <summary data-k="det">التفاصيل للمهتمين</summary>
@@ -418,7 +419,7 @@ function chart(){
   for(let k=0;k<n;k++){const t=h.time[i+k];if(+t.slice(11,13)%step===0)o+='<text x="'+(x(k)+bw/2)+'" y="'+(H-6)+'" fill="#9fb8c3" font-size="11" text-anchor="middle">'+esc(+t.slice(11,13)===0?dayName(t):(+t.slice(11,13)%12||12)+(+t.slice(11,13)<12?T('ص','am'):T('م','pm')))+'</text>'}
   s.innerHTML=o;
 }
-const SE={aqh:'Air quality',aq0:'Loading…',pnh:'Phone notifications',ttl:'Fifth Settlement Weather',load:'Loading…',chk:'Checking',say0:'Fetching forecasts from 7 global sources…',hh:'Hour by hour',rkh:'Risk level, next 24 hours',dh:'Coming days',det:'Details for the curious',
+const SE={aqh:'Air quality',aq0:'Loading…',pnh:'Danger alerts on this phone',ttl:'Fifth Settlement Weather',load:'Loading…',chk:'Checking',say0:'Fetching forecasts from 7 global sources…',hh:'Hour by hour',rkh:'Risk level, next 24 hours',dh:'Coming days',det:'Details for the curious',
  s1:'What each source says about rain (48 hours)',s2:'The more the sources agree, the more reliable the forecast.',s3:'Rain amount and visibility, hour by hour',
  key:'<span><i style="background:#5bb8f0"></i>Rain, average of sources (mm/hour)</span><span><i style="background:#cfdde3;height:3px"></i>Visibility (km)</span><span><i style="background:var(--warn);opacity:.35"></i>Fog</span>',
  s4:'How we rate the risk',s5:'Light rain: under 2.5 mm per hour. Heavy rain: 5 mm or more in 3 hours. Flood risk: 15 mm or more in a day. Fog: visibility under 1 km. Strong wind: gusts of 50 km/h or more.',
@@ -431,28 +432,43 @@ applyLang();
 $('lang').addEventListener('click',()=>{EN=!EN;try{localStorage.setItem('nc-lang',EN?'en':'ar')}catch(e){}applyLang();if(LAST)build(LAST.w,LAST.aq,LAST.ts,LAST.mw);pushUI()});
 const VAPID='BBNMQ7XpZNkUKx8NjhzefUdE9TW-ozmDJVKv7R6bGcclLnVywx57NdwsW_jKyMdZ_2Bu7M9fYdLjjQcCgopR8Qk';
 const b64u=s=>{const r=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-let SWR=null;
-function pbtn(label,fn,sec){const b=document.createElement('button');b.className='pbtn'+(sec?' sec':'');b.textContent=label;b.addEventListener('click',fn);$('pnb').appendChild(b);return b}
+const MAILBOX='';
+/* Seals this phone's code so that only the hourly checker can open it, then leaves it in the mailbox. */
+const u64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function seal(text){
+  const C=crypto.subtle,P={name:'ECDH',namedCurve:'P-256'},srv=await C.importKey('raw',b64u(VAPID),P,false,[]),me=await C.generateKey(P,false,['deriveBits']);
+  const pub=new Uint8Array(await C.exportKey('raw',me.publicKey)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const hk=await C.importKey('raw',await C.deriveBits({name:'ECDH',public:srv},me.privateKey,256),'HKDF',false,['deriveKey']);
+  const key=await C.deriveKey({name:'HKDF',hash:'SHA-256',salt:pub,info:new TextEncoder().encode('new-cairo-weather/phone/v1')},hk,{name:'AES-GCM',length:256},false,['encrypt']);
+  const ct=new Uint8Array(await C.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text)));
+  return 'NC1.'+u64(new Uint8Array([...pub,...iv,...ct]));
+}
+async function enroll(sub){
+  let r=null;try{r=JSON.parse(localStorage.getItem('nc-reg')||'null')}catch(e){}
+  if(r&&r.ep===sub.endpoint&&Date.now()-r.ts<3*864e5)return !FRESH;           /* re-sent every few days, so a lost one heals itself */
+  const j=await(await fetch(MAILBOX,{method:'POST',body:await seal(JSON.stringify(sub))})).json();
+  if(!j.ok)throw 0;
+  try{localStorage.setItem('nc-reg',JSON.stringify({ep:sub.endpoint,ts:Date.now()}))}catch(e){}
+  return !FRESH;
+}
+let SWR=null,FRESH=false;   /* FRESH: turned on just now, so a confirmation is on its way */
+function pbtn(label,fn){const b=document.createElement('button');b.className='pbtn';b.textContent=label;b.addEventListener('click',fn);$('pnb').appendChild(b);return b}
+const subscribe=()=>SWR.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+function pcard(text,on){const c=$('pn');c.hidden=false;c.classList.toggle('on',!!on);$(on?'pnlow':'pntop').appendChild(c);$('pnmsg').textContent=text;$('pnb').innerHTML=''}
 async function pushUI(){
-  const msg=$('pnmsg');$('pnb').innerHTML='';
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  if(ios&&!standalone){msg.textContent=T('افتح الأبليكيشن من الأيقونة اللي على الشاشة الرئيسية علشان تقدر تفعّل التنبيهات.','Open the app from its Home Screen icon to turn on notifications.');return}
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){msg.textContent=T('الموبايل ده مش بيدعم التنبيهات. محتاج iOS 16.4 أو أحدث.','This phone does not support notifications. iOS 16.4 or later is needed.');return}
-  try{SWR=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}catch(e){msg.textContent=T('تعذّر تشغيل التنبيهات.','Could not start notifications.');return}
-  const sub=await SWR.pushManager.getSubscription();
-  if(sub&&Notification.permission==='granted'){
-    msg.textContent=T('التنبيهات شغالة على الموبايل ده. لو لسه ما حطيتش كود الموبايل ده في GitHub، انسخه وحطه.','Notifications are on for this phone. If you have not added this phone\'s code to GitHub yet, copy it and add it.');
-    const cb=pbtn(T('انسخ كود الموبايل ده','Copy this phone\'s code'),async()=>{const txt=JSON.stringify(sub);const ta=$('pnc');ta.value=txt;
-      try{await navigator.clipboard.writeText(txt);cb.textContent=T('اتنسخ ✓','Copied ✓')}catch(e){ta.hidden=false;ta.focus();ta.select()}});
-    pbtn(T('جرّب إشعار','Test notification'),()=>SWR.showNotification(T('تجربة','Test'),{body:T('التنبيهات شغالة على الموبايل ده.','Notifications work on this phone.'),icon:'icon-512.png'}),true);
-  }else if(Notification.permission==='denied'){
-    msg.textContent=T('الإشعارات مقفولة. فعّلها من Settings ← Notifications ← طقس التجمع.','Notifications are blocked. Turn them on in Settings › Notifications › طقس التجمع.');
-  }else{
-    msg.textContent=T('دوس الزرار، واختار Allow لما الموبايل يسألك.','Tap the button and choose Allow when asked.');
-    pbtn(T('فعّل التنبيهات','Turn on notifications'),async()=>{const p=await Notification.requestPermission();
-      if(p==='granted'){try{await SWR.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)})}catch(e){msg.textContent=T('حصلت مشكلة، جرّب تاني.','Something went wrong, try again.');return}}
-      pushUI()});
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  if(ios&&!standalone)return pcard(T('علشان التنبيهات توصلك: دوس Share تحت، وبعدين Add to Home Screen، وافتح التطبيق من الأيقونة.','To get alerts: tap Share, then Add to Home Screen, and open the app from its icon.'));
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))
+    return pcard(ios?T('الأيقونة دي قديمة، أو الموبايل محتاج iOS 16.4 أو أحدث. امسح الأيقونة، وضيفها تاني من Safari.','This icon is old, or the phone needs iOS 16.4 or later. Remove the icon and add it again from Safari.'):T('المتصفح ده مش بيدعم التنبيهات.','This browser does not support alerts.'),!ios);
+  try{SWR=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}catch(e){return pcard(T('تعذّر تشغيل التنبيهات. اقفل التطبيق وافتحه تاني.','Could not start alerts. Close the app and open it again.'))}
+  if(Notification.permission==='denied')return pcard(T('الإشعارات مقفولة. افتحها من Settings ← Notifications ← طقس التجمع.','Notifications are blocked. Turn them on in Settings › Notifications › طقس التجمع.'));
+  if(Notification.permission==='granted'){
+    try{const known=await enroll(await SWR.pushManager.getSubscription()||await subscribe());
+      return pcard(known?T('✓ التنبيهات شغالة على الموبايل ده.','✓ Alerts are on for this phone.'):T('✓ الموبايل اتسجل. هيوصلك إشعار تأكيد في خلال ساعة أو اتنين.','✓ This phone is registered. A confirmation will arrive within an hour or two.'),true)}
+    catch(e){pcard(T('الموبايل لسه ما اتسجلش. اتأكد من الإنترنت وجرّب تاني.','This phone is not registered yet. Check your connection and try again.'));pbtn(T('جرّب تاني','Try again'),pushUI);return}
   }
+  pcard(T('مطر جامد، سيول، شبورة، رياح: يوصلك إشعار قبلها، ومعاه ملخص الطقس.','Heavy rain, floods, fog, wind: get a notification beforehand, plus a weather summary.'));
+  const b=pbtn(T('فعّل التنبيهات','Turn on alerts'),async()=>{b.disabled=true;FRESH=true;await Notification.requestPermission();pushUI()});
 }
 pushUI();
 const ro=new ResizeObserver(chart);ro.observe($('ch'));
