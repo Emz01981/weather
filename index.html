@@ -230,7 +230,7 @@ const F='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON
  +'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
  +'&hourly=temperature_2m,precipitation,precipitation_probability,visibility,wind_gusts_10m,weather_code,is_day'
  +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
-const A='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=2&hourly=dust,pm2_5,us_aqi';
+const A='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=2&hourly=dust,pm10,pm2_5,us_aqi,us_aqi_ozone';
 const MD=[['ecmwf_ifs025','الأوروبي','ECMWF','European'],['gfs_seamless','الأمريكي','GFS','American'],['icon_seamless','الألماني','ICON','German'],['ukmo_seamless','البريطاني','UKMO','British'],['meteofrance_seamless','الفرنسي','Météo-France','French'],['gem_seamless','الكندي','GEM','Canadian'],['jma_seamless','الياباني','JMA','Japanese']];
 const MU='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=7&hourly=precipitation&models='+MD.map(m=>m[0]).join(',');
 const $=id=>document.getElementById(id);
@@ -383,6 +383,21 @@ function build(w,aq,ts,mw){
 
 const AQL=[[50,'#7fd1c7','كويس','Good'],[100,'#e8d36a','مقبول','Moderate'],[150,'#f2a33a','مش كويس للحساسين','Unhealthy for sensitive people'],[200,'#ff5a5f','ملوث','Unhealthy'],[300,'#b46ad9','ملوث جدًا','Very unhealthy'],[1e9,'#8a3b4c','خطير','Hazardous']];
 const aqLvl=v=>AQL.findIndex(x=>v<=x[0]);
+/* What the pollution mostly is: desert dust, or smoke and exhaust. From the share of dust in all particles, averaged over 3 hours. */
+const CAUSE={dust:['أتربة جاية مع الهوا','dust carried by the wind'],smoke:['دخان وعوادم','smoke and exhaust'],mix:['خليط أتربة ودخان','a mix of dust and smoke'],ozone:['أوزون','ozone']};
+function airCause(h,k){
+  if(!h.pm10||!h.dust)return null;
+  if(h.us_aqi_ozone&&h.us_aqi[k]!=null&&h.us_aqi_ozone[k]>=h.us_aqi[k]*.95)return 'ozone';
+  let d=0,p=0;for(let j=k;j<Math.min(k+3,h.pm10.length);j++){if(h.pm10[j]==null||h.dust[j]==null)continue;d+=h.dust[j];p+=h.pm10[j]}
+  if(!p)return null;
+  return d>=p*.6?'dust':d<=p*.4?'smoke':'mix';
+}
+function causeLine(h,i,n){
+  const c=airCause(h,i);if(!c||(h.us_aqi[i]??0)<=50)return '';
+  /* the next clear change within 12 hours that lasts at least 3 hours */
+  let k2=null;for(let k=i+1;k<Math.min(i+12,i+n-3);k++){const x=airCause(h,k);if(x&&x!==c&&x!=='mix'&&[1,2].every(j=>airCause(h,k+j)===x)&&(h.us_aqi[k]??0)>50){k2=k;break}}
+  return '<p class="adv">'+T('السبب في الأغلب: ','Most likely cause: ')+'<b>'+T(...CAUSE[c])+'</b>'+(k2?T('، و'+when(h.time[k2])+' يبقى '+CAUSE[airCause(h,k2)][0],', then '+CAUSE[airCause(h,k2)][1]+' from '+when(h.time[k2])):'')+'.</p>';
+}
 function airQ(aq){
   const box=$('aq');
   if(!aq||!aq.hourly||!aq.hourly.us_aqi){box.innerHTML='<p class="adv">'+T('بيانات جودة الهوا مش متاحة دلوقتي.','Air quality data is not available right now.')+'</p>';return}
@@ -396,6 +411,7 @@ function airQ(aq){
     :L===1?T('الهوا مقبول لمعظم الناس.','Air is acceptable for most people.'):T('الهوا نضيف، مفيش قلق.','Air is clean, nothing to worry about.');
   let html='<div class="top2"><div class="st"><i style="background:'+c[1]+'"></i>'+esc(T(c[2],c[3]))+'</div><div class="v"><b class="num">'+Math.round(now)+'</b>'+T('مؤشر الجودة','AQI')+'</div></div>'
     +'<p class="adv">'+esc(adv)+(aqLvl(mx)>L&&aqLvl(mx)>=2?' '+esc(T('ممكن يسوء '+when(mt)+'.','May worsen around '+when(mt)+'.')):'')+'</p>';
+  html+=causeLine(aq.hourly,i,n);
   if(best!==null)html+='<div class="win">'+T('أحسن وقت تهوّي فيه البيت: ','Best time to air your home: ')+'<b>'+esc(T('من '+hr(t[best])+' لـ '+hr(t[best+3]),hr(t[best])+' – '+hr(t[best+3])))+'</b></div>';
   html+='<div class="bars">'+Array.from({length:n},(_,j)=>{const x=v[i+j]??0;return '<i style="height:'+Math.max(8,Math.min(100,x/2))+'%;background:'+AQL[aqLvl(x)][1]+'"></i>'}).join('')+'</div>'
     +'<div class="bl"><span>'+T('دلوقتي','Now')+'</span><span>+12h</span><span>+24h</span></div>';
