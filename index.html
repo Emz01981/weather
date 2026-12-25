@@ -334,7 +334,7 @@ function build(w,aq,ts,mw){
   if(a.fl)parts.push(T((a.fl===2?'ضباب كثيف جدًا':'شبورة')+' '+when(a.mt)+'.',(a.fl===2?'Very dense fog':'Fog')+' around '+when(a.mt)+'.'));
   if(a.gl)parts.push(T('رياح '+(a.gl===2?'شديدة':'قوية')+' '+when(a.gt)+'.',(a.gl===2?'Severe':'Strong')+' winds around '+when(a.gt)+'.'));
   if(a.dl)parts.push(T((a.dl===2?'عاصفة ترابية':'أتربة في الجو')+' '+when(a.dt)+'.',(a.dl===2?'Dust storm':'Dusty air')+' around '+when(a.dt)+'.'));
-  if(!parts.length)parts.push(R.N?T('مفيش مطر ولا أي خطر متوقع في اليومين الجايين. الجو تمام.','No rain or weather risk expected in the next two days.'):T('مفيش خطر متوقع في الـ 24 ساعة الجاية.','No weather risk expected in the next 24 hours.'));
+  if(!parts.length)parts.push(R.N?T('مفيش مطر متوقع في اليومين الجايين، ولا أي خطر في الـ 24 ساعة الجاية. الجو تمام.','No rain expected in the next two days, and no weather risk in the next 24 hours.'):T('مفيش خطر متوقع في الـ 24 ساعة الجاية.','No weather risk expected in the next 24 hours.'));
   if(a.lvl===2){state='bad';chip=T('خطر','Danger')}else if(a.lvl===1&&state!=='bad'){state='warn';chip=T('خد بالك','Be careful')}
 
   if(a.rl===2){tips.push(['t-home','b',T('أجّل المشاوير، وما تركنش في الشوارع الواطية أو الجراجات اللي تحت الأرض.','Postpone trips, and avoid parking on low streets or in underground garages.')]);tips.push(['t-home','b',T('نضّف بلاعات السطح والجنينة قبل المطر.','Clear roof and garden drains before the rain.')])}
@@ -376,7 +376,8 @@ function build(w,aq,ts,mw){
   /* ---------- details ---------- */
   $('src').innerHTML=R.rows.length?R.rows.map(r=>'<div class="s'+(r.start?' w':'')+'"><div>'+esc(EN?r.ne:r.ar)+'<small>'+esc(r.en)+'</small></div><div class="st">'+(r.start?T('من ','from ')+esc(when(r.start))+' · <span class="num">'+r.tot.toFixed(1)+'</span> '+T('مم','mm'):T('مفيش مطر','No rain'))+'</div></div>').join(''):'<p>'+T('المصادر مش متاحة دلوقتي.','Sources unavailable right now.')+'</p>';
   scene(w,a);chart();
-  $('upd').textContent=T('آخر تحديث ','Updated ')+new Date(ts).toLocaleTimeString(EN?'en-GB':'ar-EG',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+  const old=Date.now()-ts>2*36e5;$('upd').style.color=old?'var(--warn)':'';
+  $('upd').textContent=(old?T('بيانات قديمة، ','Old data, '):'')+T('آخر تحديث ','Updated ')+(new Date(ts).toLocaleDateString('sv-SE',{timeZone:TZ})===nowKey().slice(0,10)?'':T('امبارح ','yesterday '))+new Date(ts).toLocaleTimeString(EN?'en-GB':'ar-EG',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
 }
 
 const AQL=[[50,'#7fd1c7','كويس','Good'],[100,'#e8d36a','مقبول','Moderate'],[150,'#f2a33a','مش كويس للحساسين','Unhealthy for sensitive people'],[200,'#ff5a5f','ملوث','Unhealthy'],[300,'#b46ad9','ملوث جدًا','Very unhealthy'],[1e9,'#8a3b4c','خطير','Hazardous']];
@@ -463,10 +464,12 @@ async function load(){
     const [w,aq,mw]=await Promise.all([fetch(F).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch(A).then(r=>r.ok?r.json():null).catch(()=>null),fetch(MU).then(r=>r.ok?r.json():null).catch(()=>null)]);
     const ts=Date.now();build(w,aq,ts,mw);
     try{localStorage.setItem('nc-wx3',JSON.stringify({w,aq,ts,mw}))}catch(e){}
-  }catch(e){$('err').style.display='block'}
+  }catch(e){$('err').style.display='block';
+    if(LAST)build(LAST.w,LAST.aq,LAST.ts,LAST.mw);
+    else{$('upd').textContent=T('مفيش تحديث','Not updated');$('chip').textContent=T('مفيش بيانات','No data');$('say').textContent=T('مقدرناش نجيب التوقعات دلوقتي، فمش عارفين الجو هيبقى إيه. جرّب تاني بعد شوية.','We could not get the forecast, so we cannot say what is coming. Try again in a little while.');$('vd').dataset.s='warn'}}
   $('ref').classList.remove('spin');
 }
-try{const c=JSON.parse(localStorage.getItem('nc-wx3')||'null');if(c&&c.w)build(c.w,c.aq,c.ts,c.mw)}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('nc-wx3')||'null');if(c&&c.w&&c.w.hourly.time.includes(nowKey())&&Date.now()-c.ts<12*36e5)build(c.w,c.aq,c.ts,c.mw)}catch(e){}
 $('ref').addEventListener('click',load);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 setInterval(load,15*60*1000);
