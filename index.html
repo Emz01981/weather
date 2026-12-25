@@ -136,7 +136,7 @@ button{font:inherit;color:inherit}
 .r[data-l="2"]{border-color:var(--bad);background:#3a1f27}.r[data-l="2"] .lv i{background:var(--bad)}
 .r .x{font-size:13px;color:var(--mute);line-height:1.45}
 </style>
-<h2 data-k="rkh">مستوى الخطر خلال 24 ساعة</h2>
+<h2 data-k="rkh">مستوى الخطر خلال 48 ساعة</h2>
 <section class="rk" id="rk"></section>
 
 <style>
@@ -230,9 +230,9 @@ const F='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON
  +'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
  +'&hourly=temperature_2m,precipitation,precipitation_probability,visibility,wind_gusts_10m,weather_code,is_day'
  +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
-const A='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=2&hourly=dust,pm10,pm2_5,us_aqi,us_aqi_ozone';
+const A='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=3&hourly=dust,pm10,pm2_5,us_aqi,us_aqi_ozone';
 const MD=[['ecmwf_ifs025','الأوروبي','ECMWF','European'],['gfs_seamless','الأمريكي','GFS','American'],['icon_seamless','الألماني','ICON','German'],['ukmo_seamless','البريطاني','UKMO','British'],['meteofrance_seamless','الفرنسي','Météo-France','French'],['gem_seamless','الكندي','GEM','Canadian'],['jma_seamless','الياباني','JMA','Japanese']];
-const MU='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=7&hourly=precipitation&models='+MD.map(m=>m[0]).join(',');
+const MU='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=7&hourly=precipitation,visibility,wind_gusts_10m&models='+MD.map(m=>m[0]).join(',');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let EN=false;try{EN=localStorage.getItem('nc-lang')==='en'}catch(e){}
@@ -246,7 +246,12 @@ const hr=t=>{const h=+t.slice(11,13);return (h%12||12)+' '+(EN?(h<12?'AM':'PM'):
 const dayName=t=>new Date(t.slice(0,10)+'T12:00:00').toLocaleDateString(EN?'en-GB':'ar-EG',{weekday:'long'});
 const dd=t=>Math.round((new Date(t.slice(0,10)+'T00:00:00Z')-new Date(nowKey().slice(0,10)+'T00:00:00Z'))/864e5);
 const dayWord=t=>EN?(['today','tomorrow','the day after tomorrow'][dd(t)]||('on '+dayName(t))):(['النهارده','بكرة','بعد بكرة'][dd(t)]||('يوم '+dayName(t)));
-const when=t=>EN?hr(t)+' '+dayWord(t):dayWord(t)+' الساعة '+hr(t);
+/* in Arabic the hours after midnight belong to the night before, the way people say it */
+const addH=(t,n)=>new Date(Date.parse(t+':00Z')+n*36e5).toISOString().slice(0,16);
+const night=t=>EN?t.slice(0,10):addH(t,-4).slice(0,10);
+const clk=t=>{const h=+t.slice(11,13);return EN||h>3?hr(t):h?h+' بعد نص الليل':'12 نص الليل'};
+const dayOf=t=>{if(EN||+t.slice(11,13)>3)return dayWord(t);const n=dd(t)-1;return ['النهارده','النهارده بالليل','بكرة بالليل','بعد بكرة بالليل'][n+1]||('يوم '+dayName(addH(t,-4))+' بالليل')};
+const when=t=>EN?hr(t)+' '+dayWord(t):dayOf(t)+' الساعة '+clk(t);
 const icon=(code,day,wet)=>{if(code>=95)return 'storm';if(wet||code>=61)return 'rain';if(code>=51)return 'drizzle';if(code===45||code===48)return 'fog';if(code===3)return 'cloud';if(code>=1&&code<=2)return day?'part':'partn';return day?'sun':'moon'};
 const use=(id,c)=>'<svg class="'+(c||'')+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
 
@@ -261,19 +266,62 @@ function dayChance(d){const S=srcs();if(!S.length)return W.daily.precipitation_p
   for(const m of S){const a=MW.hourly['precipitation_'+m[0]];let s=0;for(let k=0;k<t.length;k++)if(t[k].startsWith(day))s+=a[k]||0;if(s>=0.2)n++}
   return Math.round(n/S.length*100)}
 
+/* ---------- dangers: level, from when to when. The hourly checker (check.py) uses the same rule. ---------- */
+const HZ=48,JOIN=2;   /* hours ahead that count; a break of up to JOIN hours is still the same spell */
+const bad=(kind,v,lvl)=>v!=null&&(kind==='fog'?v<1000:kind==='wind'?v>=50:kind==='dust'?v>=150:v>=(lvl===2?.5:1));
+function rate(kind,s,i,n){          /* one source: level, its worst hour, how bad that hour is */
+  const W=[];for(let k=i;k<Math.min(i+HZ,n);k++)W.push(k);
+  const top=(R,f)=>R.reduce((b,k)=>f(k)>f(b)?k:b,R[0]);
+  if(kind==='rain'){const tot=(j,k)=>{let x=0;for(let q=j;q<Math.min(j+k,n);q++)x+=s[q]||0;return Math.round(x*100)/100},j=top(W,k=>tot(k,3)),m3=tot(j,3),m24=Math.max(...W.map(k=>tot(k,24))),lvl=m24>=15?2:m3>=5?1:0;
+    return [lvl,top([j,j+1,j+2].filter(k=>k<n&&k<i+HZ),k=>s[k]||0),lvl===2?m24:m3]}
+  if(kind==='fog'){const k=top(W.filter(k=>s[k]!=null),k=>-s[k]);return [s[k]<200?2:s[k]<1000?1:0,k,s[k]]}
+  const k=top(W,k=>s[k]||0),v=s[k]||0,[a,b]=kind==='wind'?[50,70]:[150,400];return [v>=b?2:v>=a?1:0,k,v];
+}
+function danger(kind,src,t,i){      /* src: {source: hourly values}. An hour counts when at least half of the sources that see the danger say so; the worst hour always counts. */
+  const n=t.length,ids=Object.keys(src),R={};if(!ids.length)return {lvl:0,of:0,top:[],spells:[]};
+  for(const m of ids)R[m]=rate(kind,src[m],i,n);
+  const lvl=Math.max(...ids.map(m=>R[m][0])),top=ids.filter(m=>R[m][0]===lvl),d={lvl,of:ids.length,top:top,spells:[]};if(!lvl)return d;
+  d.val=(kind==='fog'?Math.min:Math.max)(...top.map(m=>R[m][2]));
+  const pm=top.filter(m=>R[m][2]===d.val).reduce((b,m)=>R[m][1]<R[b][1]?m:b),pk=R[pm][1];d.peak=t[pk];
+  const sees=ids.filter(m=>R[m][0]),has=k=>sees.filter(m=>src[m][k]!=null),hit=(m,k)=>bad(kind,src[m][k],R[m][0]);
+  let last=i;for(let k=i;k<n;k++)if(has(k).length)last=k;
+  let hrs=[];for(let k=i;k<=last;k++){const H=has(k);if(H.length&&2*H.filter(m=>hit(m,k)).length>=H.length)hrs.push(k)}
+  if(!hrs.includes(pk)){for(let k=i;k<=last;k++)if((k===pk||hit(pm,k))&&!hrs.includes(k))hrs.push(k);hrs.sort((a,b)=>a-b)}
+  const runs=[];for(const k of hrs){const r=runs[runs.length-1];if(r&&k-r[1]<=JOIN+1){r[2]=r[2]||k-r[1]>1;r[1]=k}else if(k<i+HZ)runs.push([k,k,false])}
+  const point=kind==='fog'||kind==='dust';   /* rain and gusts are given for the hour before the stamp */
+  d.spells=runs.map(([a,b,gaps])=>({from:addH(t[a],point?0:-1),to:b===last?t[b]:point?addH(t[b],1):addH(t[Math.max(b,i+1)],0),gaps,open:b===last,main:a<=pk&&pk<=b,soon:a<i+24}));
+  return d;
+}
+/* the same sources as the checker; "best match" here is the German model, and the only place that gives its visibility */
+function sources(w,kind){
+  const v={rain:'precipitation',fog:'visibility',wind:'wind_gusts_10m'}[kind],t=w.hourly.time,i=Math.max(0,t.indexOf(nowKey())),out={};
+  if(MW&&MW.hourly){const at={};MW.hourly.time.forEach((x,k)=>at[x]=k);
+    for(const [m] of MD){let a=MW.hourly[v+'_'+m];a=a&&t.map(x=>a[at[x]]??null);if((!a||a.every(x=>x==null))&&kind==='fog'&&m==='icon_seamless')a=w.hourly[v];
+      if(a&&a.slice(i,i+HZ).some(x=>x!=null))out[m]=a}}
+  if(!Object.keys(out).length&&w.hourly[v]&&w.hourly[v].slice(i,i+HZ).some(x=>x!=null))out.best=w.hourly[v];
+  return out;
+}
+/* from when to when, in words. Always "about": the sources are hourly and they shift */
+function span(q){
+  const a=q.from,b=q.to,nk=nowKey(),D=t=>EN?clk(t)+' '+dayOf(t):dayOf(t)+' '+clk(t);let s;
+  if(q.open)s=(a<=nk?T('دلوقتي','now'):T('من حوالي ','from about ')+D(a))+T('، ومستمرة لحد '+D(b)+' على الأقل (آخر التوقعات المتاحة)',', lasting at least until '+D(b)+' (as far as the forecast goes)');
+  else if(a<=nk)s=T('دلوقتي، ولحد حوالي ','now, until about ')+(night(b)===night(nk)?clk(b):D(b));
+  else if(night(a)===night(b))s=T(dayOf(a)+' من حوالي '+clk(a)+' لـ '+clk(b),'from about '+clk(a)+' to '+clk(b)+' '+dayOf(a));
+  else s=T('من حوالي '+D(a)+' لـ '+D(b),'from about '+D(a)+' to '+D(b));
+  return s+(q.gaps?T('، على فترات',', on and off'):'');
+}
+function times(d){const x=d.spells,m=x.findIndex(q=>q.main);return (m+1<x.length?x.slice(m,m+2):x.slice(Math.max(0,m-1),m+1)).map(span).join(T('، وكمان ',', and again '))+(x.length>2?T('، وفيه فترات تانية غيرهم',', and at other times too'):'')}
+function worst(d){const q=d.spells.find(x=>x.main),nk=nowKey();if(addH(q.from,1)>=q.to)return '';
+  const one=d.spells.length===1&&night(q.from>nk?q.from:nk)===night(d.peak)&&night(d.peak)===night(q.to);
+  return d.peak<=nk?T('، والأشد دلوقتي',', worst now'):T('، والأشد حوالي '+(one?'':dayOf(d.peak)+' ')+clk(d.peak),', worst around '+clk(d.peak)+(one?'':' '+dayOf(d.peak)))}
+const one=d=>d.of>1&&d.top.length===1?T(' (محتمل: مصدر واحد من '+d.of+')',' (possible: 1 source of '+d.of+')'):'';
 function assess(w,aq){
-  const h=w.hourly,t=h.time,i=Math.max(0,t.indexOf(nowKey())),r=[];
-  for(let k=i;k<Math.min(i+24,t.length);k++)r.push(k);
-  const avg=k=>{const S=srcs();if(!S.length)return h.precipitation[k]||0;const j=MW.hourly.time.indexOf(t[k]);let s=0;for(const m of S)s+=MW.hourly['precipitation_'+m[0]][j]||0;return s/S.length};
-  const pmax=k=>{const S=srcs();if(!S.length)return h.precipitation[k]||0;const j=MW.hourly.time.indexOf(t[k]);return Math.max(...S.map(m=>MW.hourly['precipitation_'+m[0]][j]||0))};
-  const day=r.reduce((s,k)=>s+avg(k),0);
-  let m3=0,j3=r[0];for(const j of r){const s=pmax(j)+pmax(j+1)+pmax(j+2);if(s>m3){m3=s;j3=j}}
-  let mv=1e9,mt=t[i];for(const k of r)if(h.visibility[k]!=null&&h.visibility[k]<mv){mv=h.visibility[k];mt=t[k]}
-  let g=0,gt=t[i];for(const k of r)if((h.wind_gusts_10m[k]||0)>g){g=h.wind_gusts_10m[k];gt=t[k]}
-  const rl=day>=15?2:m3>=5?1:0,fl=mv<200?2:mv<1000?1:0,gl=g>=70?2:g>=50?1:0;
-  let dl=0,dt=null;if(aq&&aq.hourly){const at=aq.hourly.time,ai=Math.max(0,at.indexOf(nowKey()));let d=0;
-    for(let k=ai;k<Math.min(ai+24,at.length);k++)if((aq.hourly.dust[k]||0)>d){d=aq.hourly.dust[k];dt=at[k]}dl=d>=400?2:d>=150?1:0}
-  return {rl,fl,gl,dl,mt,gt,dt,j3:t[j3],mv,g,lvl:Math.max(rl,fl,gl,dl)};
+  const t=w.hourly.time,i=Math.max(0,t.indexOf(nowKey())),D={};
+  for(const k of ['rain','fog','wind'])D[k]=danger(k,sources(w,k),t,i);
+  const h=aq&&aq.hourly,j=h?h.time.indexOf(nowKey()):-1;
+  D.dust=danger('dust',j>=0&&h.dust&&h.dust.slice(j,j+HZ).some(x=>x!=null)?{cams:h.dust}:{},h?h.time:[],Math.max(0,j));
+  const soon=d=>d.spells.some(q=>q.soon)?d.lvl:0;
+  return {...D,rl:D.rain.lvl,fl:D.fog.lvl,gl:D.wind.lvl,dl:D.dust.lvl,lvl:Math.max(D.rain.lvl,D.fog.lvl,D.wind.lvl,D.dust.lvl),pic:{rl:soon(D.rain),fl:soon(D.fog)}};
 }
 
 function rainInfo(w){
@@ -323,19 +371,20 @@ function build(w,aq,ts,mw){
 
   /* ---------- the plain-language verdict ---------- */
   const parts=[],tips=[];let state='ok',chip=T('يوم هادي','Calm day'),note='';
+  const say=(ar,en,d)=>parts.push(T(ar,en)+' '+times(d)+worst(d)+one(d)+'.');
   const big=R.n&&R.n*2>=R.N, some=R.n>0&&!big;
-  if(a.rl===2){parts.push(T('خطر أمطار غزيرة وغرق شوارع، أشدها '+when(a.j3)+'.','Heavy rain and street flooding risk, worst around '+when(a.j3)+'.'));state='bad';chip=T('خطر','Danger')}
-  else if(a.rl===1){parts.push(T('مطر غزير متوقع، أشده '+when(a.j3)+'.','Heavy rain expected, heaviest around '+when(a.j3)+'.'));state='warn';chip=T('خد بالك','Be careful')}
+  if(a.rl===2){say('خطر أمطار غزيرة وغرق شوارع','Heavy rain and street flooding risk',a.rain);state='bad';chip=T('خطر','Danger')}
+  else if(a.rl===1){say('مطر غزير','Heavy rain',a.rain);state='warn';chip=T('خد بالك','Be careful')}
   else if(big){const mod=R.pk>=2.5,st=R.cs||R.med,nk=nowKey(),lasts=R.end&&R.end>st?T(' ويستمر على فترات لحد '+when(R.end),', on and off until '+when(R.end)):'';
     const iz=T(mod?'متوسط':'خفيف',mod?'Moderate':'Light');
     parts.push(st<=nk?T('مطر '+iz+' ممكن يبدأ في أي وقت دلوقتي'+lasts+'.',iz+' rain could start any time now'+lasts+'.'):T('مطر '+iz+' متوقع من حوالي '+when(st)+lasts+'.',iz+' rain expected from around '+when(st)+lasts+'.'));
     note=T('التوقيت تقريبي، وممكن يتأخر أو يتقدم كام ساعة. التوقعات بتتحدث كل كام ساعة.','Timing is approximate and may shift by a few hours. Forecasts update every few hours.');
     state='rain';chip=T('مطر '+iz,iz+' rain')}
   else if(some)parts.push(T('فيه فرصة بسيطة لرشة مطر '+when(R.first)+'، بس أغلب المصادر مش شايفة مطر.','A small chance of a brief shower '+when(R.first)+', but most sources expect no rain.'));
-  if(a.fl)parts.push(T((a.fl===2?'ضباب كثيف جدًا':'شبورة')+' '+when(a.mt)+'.',(a.fl===2?'Very dense fog':'Fog')+' around '+when(a.mt)+'.'));
-  if(a.gl)parts.push(T('رياح '+(a.gl===2?'شديدة':'قوية')+' '+when(a.gt)+'.',(a.gl===2?'Severe':'Strong')+' winds around '+when(a.gt)+'.'));
-  if(a.dl)parts.push(T((a.dl===2?'عاصفة ترابية':'أتربة في الجو')+' '+when(a.dt)+'.',(a.dl===2?'Dust storm':'Dusty air')+' around '+when(a.dt)+'.'));
-  if(!parts.length)parts.push(R.N?T('مفيش مطر متوقع في اليومين الجايين، ولا أي خطر في الـ 24 ساعة الجاية. الجو تمام.','No rain expected in the next two days, and no weather risk in the next 24 hours.'):T('مفيش خطر متوقع في الـ 24 ساعة الجاية.','No weather risk expected in the next 24 hours.'));
+  if(a.fl)say(a.fl===2?'ضباب كثيف جدًا':'شبورة',a.fl===2?'Very dense fog':'Fog',a.fog);
+  if(a.gl)say('رياح '+(a.gl===2?'شديدة':'قوية'),(a.gl===2?'Severe':'Strong')+' winds',a.wind);
+  if(a.dl)say(a.dl===2?'عاصفة ترابية':'أتربة في الجو',a.dl===2?'Dust storm':'Dusty air',a.dust);
+  if(!parts.length)parts.push(R.N?T('مفيش مطر ولا أي خطر متوقع في اليومين الجايين. الجو تمام.','No rain and no weather risk expected in the next two days.'):T('مفيش خطر متوقع في اليومين الجايين.','No weather risk expected in the next two days.'));
   if(a.lvl===2){state='bad';chip=T('خطر','Danger')}else if(a.lvl===1&&state!=='bad'){state='warn';chip=T('خد بالك','Be careful')}
 
   if(a.rl===2){tips.push(['t-home','b',T('أجّل المشاوير، وما تركنش في الشوارع الواطية أو الجراجات اللي تحت الأرض.','Postpone trips, and avoid parking on low streets or in underground garages.')]);tips.push(['t-home','b',T('نضّف بلاعات السطح والجنينة قبل المطر.','Clear roof and garden drains before the rain.')])}
@@ -358,10 +407,10 @@ function build(w,aq,ts,mw){
 
   /* ---------- risk levels ---------- */
   const L=EN?['None','Moderate','High']:['مفيش','متوسط','عالي'];
-  const rk=[[T('أمطار وسيول','Rain & floods'),a.rl,a.rl===2?T('ممكن الشوارع تغرق','Streets may flood'):a.rl?T('مية هتتجمع في الشوارع','Water will pool on streets'):big?T('مطر خفيف، مش هيعمل مشاكل','Light rain, no trouble expected'):T('مفيش مطر يقلق','No worrying rain')],
-    [T('شبورة','Fog'),a.fl,a.fl?T('الرؤية هتقل ','Low visibility ')+when(a.mt):T('الرؤية كويسة','Good visibility')],
-    [T('رياح','Wind'),a.gl,a.gl?T('رياح ','Wind ')+when(a.gt):T('هوا عادي','Normal breeze')],
-    [T('أتربة','Dust'),a.dl,a.dl?T('أتربة ','Dust ')+when(a.dt):T('الجو نضيف','Clean air')]];
+  const rk=[[T('أمطار وسيول','Rain & floods'),a.rl,a.rl===2?T('ممكن الشوارع تغرق ','Streets may flood ')+times(a.rain):a.rl?T('مية هتتجمع في الشوارع ','Water will pool on streets ')+times(a.rain):big?T('مطر خفيف، مش هيعمل مشاكل','Light rain, no trouble expected'):T('مفيش مطر يقلق','No worrying rain')],
+    [T('شبورة','Fog'),a.fl,a.fl?T('الرؤية هتقل ','Low visibility ')+times(a.fog):T('الرؤية كويسة','Good visibility')],
+    [T('رياح','Wind'),a.gl,a.gl?T('رياح ','Wind ')+times(a.wind):T('هوا عادي','Normal breeze')],
+    [T('أتربة','Dust'),a.dl,a.dl?T('أتربة ','Dust ')+times(a.dust):T('الجو نضيف','Clean air')]];
   $('rk').innerHTML=rk.map(x=>'<div class="card r" data-l="'+x[1]+'"><span class="n">'+esc(x[0])+'</span><span class="lv"><i></i>'+L[x[1]]+'</span><span class="x">'+esc(x[2])+'</span></div>').join('');
 
   /* ---------- air quality ---------- */
@@ -376,7 +425,7 @@ function build(w,aq,ts,mw){
 
   /* ---------- details ---------- */
   $('src').innerHTML=R.rows.length?R.rows.map(r=>'<div class="s'+(r.start?' w':'')+'"><div>'+esc(EN?r.ne:r.ar)+'<small>'+esc(r.en)+'</small></div><div class="st">'+(r.start?T('من ','from ')+esc(when(r.start))+' · <span class="num">'+r.tot.toFixed(1)+'</span> '+T('مم','mm'):T('مفيش مطر','No rain'))+'</div></div>').join(''):'<p>'+T('المصادر مش متاحة دلوقتي.','Sources unavailable right now.')+'</p>';
-  scene(w,a);chart();
+  scene(w,a.pic);chart();
   const old=Date.now()-ts>2*36e5;$('upd').style.color=old?'var(--warn)':'';
   $('upd').textContent=(old?T('بيانات قديمة، ','Old data, '):'')+T('آخر تحديث ','Updated ')+(new Date(ts).toLocaleDateString('sv-SE',{timeZone:TZ})===nowKey().slice(0,10)?'':T('امبارح ','yesterday '))+new Date(ts).toLocaleTimeString(EN?'en-GB':'ar-EG',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
 }
@@ -398,6 +447,12 @@ function causeLine(h,i,n){
   let k2=null;for(let k=i+1;k<Math.min(i+12,i+n-3);k++){const x=airCause(h,k);if(x&&x!==c&&x!=='mix'&&[1,2].every(j=>airCause(h,k+j)===x)&&(h.us_aqi[k]??0)>50){k2=k;break}}
   return '<p class="adv">'+T('السبب في الأغلب: ','Most likely cause: ')+'<b>'+T(...CAUSE[c])+'</b>'+(k2?T('، و'+when(h.time[k2])+' يبقى '+CAUSE[airCause(h,k2)][0],', then '+CAUSE[airCause(h,k2)][1]+' from '+when(h.time[k2])):'')+'.</p>';
 }
+/* the whole time of polluted air around the worst hour, small breaks included */
+function dirty(t,v,k,i){
+  const go=(k,w)=>{for(;;){let x=k+w,n=0;while(n<=JOIN&&!(x>=i&&x<t.length&&v[x]>150)){x+=w;n++}if(n>JOIN)return k;k=x}},a=go(k,-1),b=go(k,1);
+  let last=0;v.forEach((x,k)=>{if(x!=null)last=k});
+  return span({from:t[a],to:b>=last?t[b]:t[b+1],open:b>=last});
+}
 function airQ(aq){
   const box=$('aq');
   if(!aq||!aq.hourly||!aq.hourly.us_aqi){box.innerHTML='<p class="adv">'+T('بيانات جودة الهوا مش متاحة دلوقتي.','Air quality data is not available right now.')+'</p>';return}
@@ -410,7 +465,7 @@ function airQ(aq){
     :L===2?T('لو عندك ربو أو حساسية صدر، قلّل المجهود برا.','If you have asthma or a sensitive chest, take it easy outdoors.')
     :L===1?T('الهوا مقبول لمعظم الناس.','Air is acceptable for most people.'):T('الهوا نضيف، مفيش قلق.','Air is clean, nothing to worry about.');
   let html='<div class="top2"><div class="st"><i style="background:'+c[1]+'"></i>'+esc(T(c[2],c[3]))+'</div><div class="v"><b class="num">'+Math.round(now)+'</b>'+T('مؤشر الجودة','AQI')+'</div></div>'
-    +'<p class="adv">'+esc(adv)+(aqLvl(mx)>L&&aqLvl(mx)>=2?' '+esc(T('ممكن يسوء '+when(mt)+'.','May worsen around '+when(mt)+'.')):'')+'</p>';
+    +'<p class="adv">'+esc(adv)+(mx>150?' '+esc(T('ملوث ','Unhealthy ')+dirty(t,v,t.indexOf(mt),i)+T('، والأشد '+when(mt)+'.',', worst around '+when(mt)+'.')):aqLvl(mx)>L&&aqLvl(mx)>=2?' '+esc(T('ممكن يسوء '+when(mt)+'.','May worsen around '+when(mt)+'.')):'')+'</p>';
   html+=causeLine(aq.hourly,i,n);
   if(best!==null)html+='<div class="win">'+T('أحسن وقت تهوّي فيه البيت: ','Best time to air your home: ')+'<b>'+esc(T('من '+hr(t[best])+' لـ '+hr(t[best+3]),hr(t[best])+' – '+hr(t[best+3])))+'</b></div>';
   html+='<div class="bars">'+Array.from({length:n},(_,j)=>{const x=v[i+j]??0;return '<i style="height:'+Math.max(8,Math.min(100,x/2))+'%;background:'+AQL[aqLvl(x)][1]+'"></i>'}).join('')+'</div>'
@@ -435,7 +490,7 @@ function chart(){
   for(let k=0;k<n;k++){const t=h.time[i+k];if(+t.slice(11,13)%step===0)o+='<text x="'+(x(k)+bw/2)+'" y="'+(H-6)+'" fill="#9fb8c3" font-size="11" text-anchor="middle">'+esc(+t.slice(11,13)===0?dayName(t):(+t.slice(11,13)%12||12)+(+t.slice(11,13)<12?T('ص','am'):T('م','pm')))+'</text>'}
   s.innerHTML=o;
 }
-const SE={aqh:'Air quality',aq0:'Loading…',pnh:'Danger alerts on this phone',ttl:'Fifth Settlement Weather',load:'Loading…',chk:'Checking',say0:'Fetching forecasts from 7 global sources…',hh:'Hour by hour',rkh:'Risk level, next 24 hours',dh:'Coming days',det:'Details for the curious',
+const SE={aqh:'Air quality',aq0:'Loading…',pnh:'Danger alerts on this phone',ttl:'Fifth Settlement Weather',load:'Loading…',chk:'Checking',say0:'Fetching forecasts from 7 global sources…',hh:'Hour by hour',rkh:'Risk level, next 48 hours',dh:'Coming days',det:'Details for the curious',
  s1:'What each source says about rain (48 hours)',s2:'The more the sources agree, the more reliable the forecast.',s3:'Rain amount and visibility, hour by hour',
  key:'<span><i style="background:#5bb8f0"></i>Rain, average of sources (mm/hour)</span><span><i style="background:#cfdde3;height:3px"></i>Visibility (km)</span><span><i style="background:var(--warn);opacity:.35"></i>Fog</span>',
  s4:'How we rate the risk',s5:'Light rain: under 2.5 mm per hour. Heavy rain: 5 mm or more in 3 hours. Flood risk: 15 mm or more in a day. Fog: visibility under 1 km. Strong wind: gusts of 50 km/h or more.',
