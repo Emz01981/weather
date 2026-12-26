@@ -41,7 +41,8 @@ async function ask(code, body) {
   const r = await fetch(`https://script.google.com/macros/s/${id}/exec`, { method: 'POST', body: new URLSearchParams({ key, ...body }), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout?.(45e3) });
   const j = JSON.parse(await r.text()); if (j.no) throw new Error('refused'); if (!j.ok) throw new Error('server'); return j;
 }
-let going = null, again = false, stuck = false;
+let going = null, again = false, stuck = false, down = false;
+const tellDown = () => watch.forEach(f => f({ type: 'error', error: { code: 'server_unavailable' } }));
 function sync() { // one request at a time, so an old answer never lands over a newer edit
   if (!CODE) return Promise.resolve(); if (going) { again = true; return going; }
   return going = (async () => {
@@ -51,10 +52,10 @@ function sync() { // one request at a time, so an old answer never lands over a 
       catch (e) { if (e.message !== 'server' || !ids.length) throw e; j = await ask(CODE, { a: 'read', h: S.h }); ids.length = 0; stuck = true; } // an edit the sheet would not take stays here; reading goes on
       for (const k of ids) if (S.pend[k] === part[k]) delete S.pend[k]; else again = true;
       if (!j.same) { S.rows = j.rows; S.docs = j.recs; } else for (const k of ids) if (part[k]) S.docs[k] = part[k]; else delete S.docs[k];
-      S.h = j.h; S.at = Date.now(); if (Object.keys(S.pend).length && !stuck) again = true; stuck = false; keep(); tellDb(); tellRows();
+      S.h = j.h; S.at = Date.now(); down = false; if (Object.keys(S.pend).length && !stuck) again = true; stuck = false; keep(); tellDb(); tellRows();
     } catch (e) {
       if (e.message === 'refused') { CODE = null; again = false; link('الرمز القديم اتقفل. الصق الرمز الجديد، واللي سجّلته هنا محفوظ.'); }
-      else { again = false; watch.forEach(f => f({ type: 'error', error: { code: 'server_unavailable' } })); }
+      else { again = false; down = true; tellDown(); }
     }
   })().finally(() => { going = null; if (again) { again = false; sync(); } });
 }
@@ -65,7 +66,8 @@ const api = {
   user: { id: async () => 'me' },
   db: { collection: () => ({ onSnapshot(f) { dbs.push(f); setTimeout(tellDb); return () => {}; }, doc: id => ({ set: async v => { S.pend[id] = structuredClone(v); await keep(); sync(); }, delete: async () => { S.pend[id] = null; await keep(); sync(); } }) }) },
   mcp: { callTool: async (s, t, q) => { await sync(); return { payload: { values: q.range.startsWith("'الحركات'") ? S.rows : [] }, cache: { storedAt: S.at } }; },
-    watchTool(s, t, q, f) { if (!q.range.startsWith("'الحركات'")) return () => {}; watch.push(f); if (S.at) setTimeout(tellRows); sync(); return () => {}; }, invalidate: async () => { sync(); } } };
+    watchTool(s, t, q, f) { if (!q.range.startsWith("'الحركات'")) return () => {}; watch.push(f); if (S.at) setTimeout(() => { tellRows(); if (down) tellDown(); }); sync(); return () => {}; }, invalidate: async () => { sync(); } } };
+window.masareefyApp = true;
 window.claude = { use: name => inside.then(real => real ? api[name] || null : null) };
 
 /* ---------- the screens ---------- */
@@ -86,7 +88,7 @@ function start() {
   link();
 }
 function link(why) {
-  show(`<p>${why || 'الصق رمز الربط مرة واحدة بس.'}</p><label for="dcode">رمز الربط</label><input id="dcode" type="password" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="go" id="dgo">اربط</button>${why ? '' : '<button class="alt" id="dtry">جرّبه بأرقام وهمية</button>'}`);
+  show(`<p>${why || 'الصق رمز الربط مرة واحدة بس.'}</p><label for="dcode">رمز الربط</label><input id="dcode" class="hid" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="go" id="dgo">اربط</button>${why ? '' : '<button class="alt" id="dtry">جرّبه بأرقام وهمية</button>'}`);
   if (!why) $d('dtry').onclick = () => done(false);
   $d('dcode').onkeydown = e => { if (e.key === 'Enter') $d('dgo').click(); };
   on('dgo', async () => {

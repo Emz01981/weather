@@ -14,7 +14,7 @@ const days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10
 const P = {
  card:'M3 6h18v12H3zM3 10h18M7 15h4',  home:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', food:'M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-3 2-3 8 0 9v9', car:'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3', bills:'M13 3L5 14h6l-1 7 9-12h-6z', health:'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z', school:'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0V11', fun:'M4 6h16v12H4zM10 9l5 3-5 3z', shop:'M5 8h14l1 12H4zM9 8a3 3 0 016 0', gam:'M8 11a3 3 0 100-6 3 3 0 000 6zM16 11a3 3 0 100-6M2 20c0-7 12-7 12 0M17 14c3 0 5 3 5 6', rentout:'M5 21V4h14v17M3 21h18M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4', send:'M4 8h14l-4-4M20 16H6l4 4', cash:'M3 7h18v10H3zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5', fees:'M4 9l8-5 8 5zM6 9v8M12 9v8M18 9v8M3 20h18', other:'M9 9a3 3 0 115 2c-1 1-2 1.500-2 3M12 18h.01',
  salary:'M12 4v11M7 11l5 5 5-5M4 20h16', rent:'M8 14a4 4 0 100-8 4 4 0 000 8M12 11h9v4M17 11v3', gamin:'M8 11a3 3 0 100-6 3 3 0 000 6zM2 20c0-7 12-7 12 0M18 9v8M15 14l3 3 3-3', income:'M12 4v16M5 13l7 7 7-7', move:'M4 8h14l-4-4M20 16H6l4 4',
- list:'M4 6h16M4 12h16M4 18h10', sms:'M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5', tips:'M9 18h6M10 21h4M8 15a6 6 0 118 0z', add:'M12 5v14M5 12h14', gear:'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5M9 19.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5', shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4', phone:'M7 2h10v20H7zM11 19h2' };
+ list:'M4 6h16M4 12h16M4 18h10', sms:'M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5', bank:'M4 9l8-5 8 5zM6 9v8M12 9v8M18 9v8M3 20h18', save:'M5 11a7 5 0 0114 0v4l-2 1v3h-3v-2h-4v2H7v-3l-2-2zM19 11h2v3h-2M9 9h4', tips:'M9 18h6M10 21h4M8 15a6 6 0 118 0z', add:'M12 5v14M5 12h14', gear:'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5M9 19.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5', shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4', phone:'M7 2h10v20H7zM11 19h2' };
 const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k] || P.other}"/></svg>`;
 const OUT = { home:'طلبات البيت', food:'أكل برّه', car:'مواصلات', bills:'فواتير', health:'صحة', school:'تعليم', fun:'ترفيه', shop:'تسوّق', gam:'جمعية', rentout:'إيجار وسكن', send:'تحويلات', fees:'رسوم بنك', other:'من غير تصنيف' };
 const IN = { salary:'المرتب', rent:'إيجار شقة', gamin:'قبض جمعية', income:'دخل تاني' };
@@ -23,6 +23,7 @@ const CUR = { USD: 'دولار', EUR: 'يورو', GBP: 'استرليني', SAR: 
 const via = t => t.bank ? `${CARD[t.card] ? CARD[t.card] + ' ' : ''}${t.bank}` : CARD[t.card] || '';
 const money = (v, c) => `${nf2.format(v)} ${CUR[c] || c}`;
 const catName = c => NAME[c] || NAME.other;
+const APP = !!window.masareefyApp; // true in the installed app; the accounts live there
 
 /* ---------- made-up sample: [day in cycle, amount, place, category, dir, pay, hour, only in past cycles] ---------- */
 const S = [
@@ -100,7 +101,7 @@ function bankRows(v) {
     const ts = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime(), name = String(c[5] || '').slice(0, 40);
     if (name === TEST) { testAt = Math.max(testAt, ts); continue; }
     const cat = NAME[c[6]] ? c[6] : dir === 'in' ? 'income' : 'other';
-    l.push({ id: 'b-' + id, ts, amt: cur === 'EGP' ? amt : 0, name, cat, dir, pay: 'card', src: 'sms', kind: c[7], ...(BANKS.includes(c[8]) ? { bank: c[8] } : {}), ...(CARD[c[9]] ? { card: c[9] } : {}), ...(cur === 'EGP' ? {} : { fa: amt, fc: cur.slice(0, 4) }) });
+    l.push({ id: 'b-' + id, ts, amt: cur === 'EGP' ? amt : 0, name, cat, dir, pay: 'card', src: 'sms', kind: c[7], ...(BANKS.includes(c[8]) ? { bank: c[8] } : {}), ...(CARD[c[9]] ? { card: c[9] } : {}), ...(c[9] === 'debit' && /^\d[\d,]*(\.\d+)?$/.test(c[10] || '') ? { bal: +c[10].replace(/,/g, '') } : {}), ...(cur === 'EGP' ? {} : { fa: amt, fc: cur.slice(0, 4) }) });
   }
   return l;
 }
@@ -116,9 +117,9 @@ async function connect(ask) {
   mcp ??= await window.claude?.use?.('mcp').catch(() => null); if (!mcp) { watching = false; bankState = 'none'; return draw(); }
   const fail = e => { bankState = e?.code === 'needs_reauth' ? 'reauth' : ['server_not_connected', 'server_not_found', 'selection_required'].includes(e?.code) ? 'missing' : ['not_in_manifest', 'approval_required', 'consent_required', 'blocked_by_policy', 'not_granted', 'held_export', 'capability_disabled'].includes(e?.code) ? 'denied' : 'err'; if (bankState === 'denied') bank = []; draw(); };
   const q = range => ({ spreadsheetId: SHEET, range });
-  if (ask) { try { take1(await mcp.callTool(GS, 'get_values', q("'الحركات'!A2:J"))); draw(); } catch (e) { watching = false; return fail(e); } }
-  mcp.watchTool(GS, 'get_values', q("'الحركات'!A2:J"), ev => { if (ev.type === 'error') return fail(ev.error); take1(ev.result); if (!dlg.open) draw(); else { M = model(); fresh(); } }, { refetchInterval: 60000 });
-  mcp.watchTool(GS, 'get_values', q("'الإعداد'!A1:B3"), ev => { if (ev.type === 'error') return; const v = ev.result.payload?.values || [], u = String(v[1]?.[1] || ''), k = String(v[2]?.[1] || ''); setup = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && k.length > 30 ? { u, k } : null; if (tab === 'sms' && !dlg.open) draw(); }, { refetchInterval: 60000 });
+  if (ask) { try { take1(await mcp.callTool(GS, 'get_values', q("'الحركات'!A2:K"))); draw(); } catch (e) { watching = false; return fail(e); } }
+  mcp.watchTool(GS, 'get_values', q("'الحركات'!A2:K"), ev => { if (ev.type === 'error') return fail(ev.error); take1(ev.result); if (!dlg.open) draw(); else { M = model(); fresh(); } }, { refetchInterval: 60000 });
+  mcp.watchTool(GS, 'get_values', q("'الإعداد'!A1:B5"), ev => { if (ev.type === 'error') return; const v = ev.result.payload?.values || [], u = String(v[1]?.[1] || ''), k = String(v[2]?.[1] || ''); setup = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && k.length > 30 ? { u, k, c: /^[\w-]{20,}\.[0-9a-f]{64}$/.test(v[4]?.[1] || '') ? v[4][1] : '' } : null; if ((tab === 'sms' || !APP) && !dlg.open) draw(); }, { refetchInterval: 60000 });
 }
 
 /* ---------- the numbers ---------- */
@@ -145,14 +146,41 @@ function all() {
   }
   for (const t of l) { const k = Reader.key(t.name); if (!t.fix && k && r[k] && sameSide(r[k], t.dir)) t.cat = r[k], t.dir = r[k] === 'move' ? 'move' : t.dir; }
   // Paying a card off: the card's own message says so, and the transfer that paid it is then not spending either.
-  for (const p of l.filter(t => t.kind === 'cardpay' && t.amt)) { const t = l.find(t => t.dir === 'out' && t.kind === 'out' && !t.set && (!t.bank || t.bank !== p.bank) && Math.abs(t.amt - p.amt) < .01 && Math.abs(t.ts - p.ts) < 3 * DAY); if (t) t.dir = t.cat = 'move'; }
+  for (const p of l.filter(t => t.kind === 'cardpay' && t.amt)) { const t = l.find(t => t.dir === 'out' && t.kind === 'out' && !t.set && (!t.bank || t.bank !== p.bank) && Math.abs(t.amt - p.amt) < .01 && Math.abs(t.ts - p.ts) < 3 * DAY); if (t) { t.dir = t.cat = 'move'; p.pair = t.id; } }
   // The same amount leaving one account and landing in another within the half hour is the person's own money moving.
   for (const p of l.filter(t => t.kind === 'in' && t.dir === 'in' && !t.set && t.amt)) { const t = l.find(t => t.kind === 'out' && t.dir === 'out' && !t.set && t.amt === p.amt && Math.abs(t.ts - p.ts) <= 18e5); if (t) { t.dir = t.cat = 'move'; p.dir = p.cat = 'move'; } }
+  const to = cfg().tos || {}; for (const t of l) if (t.dir === 'move' && !t.to && t.kind !== 'in' && t.kind !== 'cardpay') { const x = to[Reader.key(t.name)]; if (x) t.to = x; }
   return l.sort((a, b) => b.ts - a.ts);
 }
 const sameSum = (a, b) => (a.fc || 'EGP') === (b.fc || 'EGP') && Math.abs((a.fa || a.amt) - (b.fa || b.amt)) < .01;
 const sameSide = (cat, dir) => cat === 'move' || (dir === 'in' ? cat in IN : dir !== 'cash' && cat in OUT);
 function nextMonth(t) { const d = new Date(t), w = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(w, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.getTime(); }
+/* ---------- the accounts: what is in each now. A balance is typed once; after that the movements move it, and a debit text's own balance corrects it ---------- */
+const AK = { spend: 'بصرف منه', save: 'مدخرات', credit: 'كريدت عليا' };
+let wallet = false; // true when cash in hand is an account: then a withdrawal is money moving, not spending
+const accs = () => !APP ? [] : Object.keys(docs).filter(k => k.startsWith('a-') && docs[k].m === mode()).map(id => ({ ...docs[id], id })).sort((a, b) => Object.keys(AK).indexOf(a.kind) - Object.keys(AK).indexOf(b.kind) || a.made - b.made);
+function accOf(t, A) { // the account a movement came out of, or landed in
+  const own = t.ac && A.find(a => a.id === t.ac); if (own) return own;
+  if (t.pay === 'cash') return A.find(a => a.kind === 'spend' && a.on === 'cash');
+  if (t.card === 'credit' || t.kind === 'cardpay') return A.find(a => a.kind === 'credit' && a.on === t.bank);
+  const S = A.filter(a => a.kind === 'spend' && a.on !== 'cash'); return t.bank ? S.find(a => a.on === t.bank) : S[0];
+}
+// What one movement does to the accounts. For a credit card, money in means less owed.
+function moves(t, A) {
+  const v = t.amt, a = accOf(t, A), r = []; if (!v) return r; const add = (x, n) => { if (x) r.push([x, n]); };
+  if (t.kind === 'cardpay') { add(a, v); if (!t.pair) { const S = A.filter(x => x.kind === 'spend' && x.on !== 'cash'); add(S.find(x => x.on === t.bank) || S[0], -v); } }
+  else if (t.dir === 'in' || t.dir === 'back' || t.dir === 'move' && t.kind === 'in') add(a, v);
+  else { add(a, -v); if (t.dir === 'cash') add(A.find(x => x.kind === 'spend' && x.on === 'cash'), v); else if (t.dir === 'move' && t.to && t.to !== a?.id) add(A.find(x => x.id === t.to), v); }
+  return r;
+}
+function accounts(l) {
+  const A = accs().map(a => ({ ...a, now: a.kind === 'credit' ? -a.bal : a.bal, from: a.at, by: 'me' })); if (!A.length) return { A, on: false, money: 0, owed: 0, saved: 0 };
+  // By the text's own time: a text that arrives late never replaces a newer balance.
+  for (const t of [...l].reverse()) if (t.bal !== undefined && t.card === 'debit') { const a = accOf(t, A); if (a && a.kind === 'spend' && t.ts >= a.from) { a.now = t.bal; a.from = t.ts; a.by = 'bank'; } }
+  for (const t of l) for (const [a, n] of moves(t, A)) if (t.ts > a.from) a.now += n;
+  const sum = k => A.filter(a => a.kind === k).reduce((s, a) => s + a.now, 0);
+  return { A, on: A.some(a => a.kind === 'spend'), money: sum('spend'), saved: sum('save'), owed: A.filter(a => a.kind === 'credit').reduce((s, a) => s + Math.max(0, -a.now), 0) };
+}
 function tally(l) {
   const c = {}; let inn = 0, card = 0, atm = 0, cash = 0;
   for (const t of l) {
@@ -160,8 +188,8 @@ function tally(l) {
     else if (t.dir === 'out') { c[t.cat] = (c[t.cat] || 0) + t.amt; if (t.pay === 'cash') cash += t.amt; else card += t.amt; }
     else if (t.dir === 'back') { c[t.cat] = (c[t.cat] || 0) - t.amt; card -= t.amt; }
   }
-  const loose = Math.max(0, atm - cash); if (loose) c.cash = loose;
-  return { cats: c, inn, spent: card + Math.max(atm, cash), loose, atm };
+  const loose = wallet ? 0 : Math.max(0, atm - cash); if (loose) c.cash = loose;
+  return { cats: c, inn, spent: card + (wallet ? cash : Math.max(atm, cash)), loose, atm };
 }
 // How a one-time expense is set aside. Due before the next salary: all of it now. Due later: each salary on the way gives a share,
 // and the salary it was added in gives only for the days it had left. Shares of earlier salaries count as kept.
@@ -175,12 +203,12 @@ function part(o, { sal, start, end }) {
 const near = (a, b) => Math.abs(a - b) <= Math.max(20, b * .05);
 const samePlace = (a, b) => { const x = Reader.key(a), y = Reader.key(b); return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
 function model() {
-  const l = all(), today = day0(now()), C = cfg(), sal = [];
+  const l = all(), today = day0(now()), C = cfg(), sal = [], acc = accounts(l); wallet = acc.A.some(a => a.kind === 'spend' && a.on === 'cash');
   for (const t of l.filter(t => t.cat === 'salary' && t.dir === 'in' && t.ts <= now() + DAY).reverse()) if (!sal.length || diff(sal[sal.length - 1], t.ts) > 12) sal.push(day0(t.ts));
   const first = new Date(today); first.setDate(1);
   let start = sal.length ? sal[sal.length - 1] : first.getTime(), end = nextMonth(start), late = false;
   if (end <= today) { late = sal.length > 0; if (!late) { start = first.getTime(); end = nextMonth(start); } else end = plus(today, 1); }
-  const cur = l.filter(t => t.ts >= start), T = tally(cur), at = diff(start, today), left = Math.max(1, diff(today, end));
+  const cur = l.filter(t => t.ts >= start), T = tally(cur), at = diff(start, today), left = acc.on && late ? 7 : Math.max(1, diff(today, end));
   const pastStart = sal.length > 1 ? sal[sal.length - 2] : null, past = pastStart ? l.filter(t => t.ts >= pastStart && t.ts < plus(pastStart, at + 1) && t.ts < start) : [];
   const used = new Set(), asc = l.filter(t => t.dir === 'out').reverse(), once = [];
   for (const k in docs) if (k.startsWith('f-') && docs[k].m === mode()) once.push({ no: [], ...docs[k], id: k, once: true });
@@ -200,11 +228,14 @@ function model() {
     if (due.getTime() < start) { due = new Date(d.getFullYear(), d.getMonth() + 1, 1); due.setDate(Math.min(c.day, lim(due))); }
     return { ...c, share: c.amt, paid: !!hit, due: due.getTime() };
   }).concat(once).sort((a, b) => a.due - b.due);
-  const held = coms.filter(c => !c.paid).reduce((s, c) => s + c.share, 0), rest = T.inn + kept - T.spent, free = rest - held - C.savings;
+  // With real balances, money kept from earlier salaries is still in the accounts, so it is set aside too. What went into savings this month counts toward the goal.
+  if (acc.on) for (const c of coms) if (c.once && !c.paid) { c.share += c.saved; c.saved = 0; }
+  const isSave = id => acc.A.some(a => a.id === id && a.kind === 'save'), put1 = acc.on ? cur.reduce((s, t) => s + (t.dir === 'move' ? (isSave(t.to) ? t.amt : 0) - (isSave(t.ac) ? t.amt : 0) : 0), 0) : 0;
+  const savings = Math.max(0, C.savings - Math.max(0, put1)), held = coms.filter(c => !c.paid).reduce((s, c) => s + c.share, 0), rest = acc.on ? acc.money - acc.owed : T.inn + kept - T.spent, free = rest - held - savings;
   // Today's share: commitments were already set aside, and cash logged today may come out of an earlier withdrawal.
   const spentToday = Math.max(0, T.spent - tally(cur.filter(t => t.ts < today)).spent - cur.filter(t => used.has(t.id) && t.ts >= today).reduce((s, t) => s + t.amt, 0));
   const perDay = (free + spentToday) / left, safeToday = perDay - spentToday;
-  return { l, cur, T, start, end, late, at, left, today, sal, past: tally(past), pastL: past, coms, once, kept, held, rest, free, savings: C.savings, spentToday, perDay, safeToday, C };
+  return { l, cur, T, start, end, late, at, left, today, sal, past: tally(past), pastL: past, coms, once, kept, held, rest, free, savings, acc, on: T.inn > 0 || acc.on, spentToday, perDay, safeToday, C };
 }
 
 /* ---------- tips from the pattern ---------- */
@@ -259,11 +290,12 @@ function draw() {
   for (const k of ['home', 'list', 'sms', 'tips']) $(k).hidden = tab !== k;
   $('hero').querySelectorAll('.in>div:not(.top)').forEach(e => { e.hidden = tab !== 'home'; });
   if (tab === 'home') {
-    $('safe').textContent = T.inn ? nf.format(Math.max(0, Math.floor(M.safeToday))) : '0';
-    $('say').textContent = !T.inn ? 'سجّل المرتب عشان نحسب' : M.safeToday >= 0 ? 'تقدر تصرف النهارده' : 'خلّصت نصيب النهارده';
-    $('under').innerHTML = !T.inn ? 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ماتسجلش. سجّله أول ما ينزل.' : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`;
+    $('safe').textContent = M.on ? nf.format(Math.max(0, Math.floor(M.safeToday))) : '0';
+    $('say').textContent = !M.on ? APP ? 'اكتب معاك كام دلوقتي عشان نحسب' : 'سجّل المرتب عشان نحسب' : M.safeToday >= 0 ? 'تقدر تصرف النهارده' : 'خلّصت نصيب النهارده';
+    $('under').innerHTML = !M.on ? APP ? 'ضيف حساباتك من "حساباتي" تحت.' : 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ماتسجلش. سجّله أول ما ينزل.' + (M.acc.on ? ' حاسبينها على أسبوع لحد ما ينزل.' : '') : M.acc.on && !M.sal.length ? `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}حاسبينها على ${days(M.left)}، لحد أول الشهر. أول ما المرتب يتسجل هنحسب على معاده.` : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`;
     const s = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`, lastSal = M.sal[M.sal.length - 1];
-    $('sum').innerHTML = s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
+    $('sum').innerHTML = M.acc.on ? s('معاك في اللي بتصرف منه', n0(M.acc.money)) + (M.acc.owed >= 1 ? s('عليك على الكريدت', '− ' + n0(M.acc.owed)) : '') + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + (M.savings >= 1 ? s('الادخار بتاعك', '− ' + n0(M.savings)) : '') + s(`المتاح على ${days(M.left)}`, n0(M.free)) : s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
+    accDraw(s);
     const F = M.cur.filter(t => t.fc && t.dir !== 'move'), todo = F.filter(t => !t.amt), add = l => { const o = {}; for (const t of l) o[t.fc] = (o[t.fc] || 0) + (t.dir === 'in' || t.dir === 'back' ? -1 : 1) * t.fa; return Object.entries(o).filter(e => Math.abs(e[1]) > .004).map(([c, v]) => esc(money(Math.abs(v), c)) + (v < 0 ? ' داخلين' : '')).join(' و'); };
     $('sumfx').innerHTML = todo.length && add(todo) ? `مش محسوب هنا: ${add(todo)}، لسه من غير مبلغ بالجنيه.` : '';
     $('fxsec').hidden = !F.length;
@@ -302,25 +334,38 @@ function draw() {
   if (real && !watching && ready && bankState === 'off') connect();
 }
 
+const accIc = a => a.kind === 'save' ? 'save' : a.kind === 'credit' ? 'card' : a.on === 'cash' ? 'cash' : 'bank';
+function accDraw(s) {
+  const { A, on, money, saved, owed } = M.acc, c = !APP && mode() === 'real' && setup?.c; $('accsec').hidden = !APP && !c;
+  if (!APP) { if (c) { $('acch').textContent = 'مصاريفي بقى أبلكيشن لوحده'; $('addacc').hidden = true; $('accsum').innerHTML = ''; $('accs').innerHTML = '<p class="sub">الرمز ده بيربط الأبلكيشن بحركاتك. الصقه في الأبلكيشن بس، وماتبعتوش لحد.</p><button class="go" id="copycode">انسخ رمز الربط</button>'; } return; }
+  $('addacc').hidden = !A.length;
+  $('accs').innerHTML = A.map(a => `<button class="row w" data-acc="${esc(a.id)}"><span class="ic">${ic(accIc(a))}</span><span class="n">${esc(a.name)}<small>${a.kind === 'spend' ? '' : AK[a.kind] + '، '}${a.by === 'bank' ? 'من رسالة البنك' : 'كتبته'} ${day0(a.from) === day0(now()) ? 'النهارده' : 'يوم ' + dShort.format(a.from)}</small></span><span class="a">${n0(a.kind === 'credit' ? Math.max(0, -a.now) : a.now)}</span></button>`).join('')
+    || '<p class="sub" style="font-size:15px">اكتب معاك كام في كل حساب مرة واحدة، والتطبيق يكمّل من رسايل البنك واللي بتسجله.</p><button class="go" data-newacc="spend">ضيف حساب بتصرف منه</button><div class="two"><button class="alt" data-newacc="save">مدخرات</button><button class="alt" data-newacc="credit">كريدت عليك</button></div>';
+  const k = x => A.some(a => a.kind === x);
+  $('accsum').innerHTML = (on ? s('تقدر تصرف منهم', n0(money)) : '') + (k('save') ? s('مدخراتك، بعيد عن الصرف', n0(saved)) : '') + (k('credit') ? s('عليك على الكريدت', n0(owed)) : '');
+}
+
 /* the money left, from salary (right) to salary (left) */
 let pts = [], geo;
 function chart() {
   const s = $('chart'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
   const span = Math.max(1, diff(M.start, M.end)), t = 34, b = H - 26, x = d => W - 8 - d / span * (W - 16);
-  pts = []; for (let d = 0; d <= M.at; d++) { const c = tally(M.cur.filter(k => k.ts < plus(M.start, d + 1))); pts.push(c.inn - c.spent + M.once.filter(o => o.now && o.hit.ts < plus(M.start, d + 1)).reduce((s, o) => s + o.saved, 0)); }
+  pts = []; const d0 = M.acc.on ? Math.min(M.at, Math.max(0, diff(M.start, Math.min(...M.acc.A.map(a => a.made))))) : 0; // real balances are known from the day they were typed
+  if (M.acc.on) for (let d = 0; d <= M.at; d++) pts.push(d < d0 ? 0 : M.cur.reduce((v, t) => t.ts < plus(M.start, d + 1) ? v : moves(t, M.acc.A).reduce((v, [a, n]) => a.kind === 'save' ? v : v - n, v), M.rest));
+  else for (let d = 0; d <= M.at; d++) { const c = tally(M.cur.filter(k => k.ts < plus(M.start, d + 1))); pts.push(c.inn - c.spent + M.once.filter(o => o.now && o.hit.ts < plus(M.start, d + 1)).reduce((s, o) => s + o.saved, 0)); }
   const max = Math.max(1, ...pts), y = v => b - Math.max(0, v) / max * (b - t);
-  const step = pts.map((v, i) => (i ? `H${x(i)}V${y(v)}` : `M${x(0)} ${b}V${y(v)}`)).join('');
+  const step = pts.map((v, i) => i < d0 ? '' : i > d0 ? `H${x(i)}V${y(v)}` : `M${x(i)} ${b}V${y(v)}`).join('');
   let v = M.rest, f = `M${x(M.at)} ${y(v)}`, dots = '';
   const open = M.coms.filter(c => !c.paid);
   for (let d = M.at + 1; d <= span; d++) { v -= Math.max(0, M.perDay); f += `L${x(d)} ${y(v)}`; for (const c of open) if (Math.max(M.at + 1, diff(M.start, c.due)) === d) { v -= c.share; f += `V${y(v)}`; dots += `<circle cx="${x(d)}" cy="${y(v)}" r="5" fill="var(--hero)" stroke="#fff" stroke-width="2.500"/>`; } }
-  geo = { x, y, span, W, t, b };
+  geo = { d0, x, y, span, W, t, b };
   const tx = x(M.at), side = tx > 130, nx = side ? tx - 13 : Math.max(62, tx);
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  s.innerHTML = `<path d="M8 ${b}H${W - 8}" stroke="#fff" opacity=".35"/><path d="${step}V${b}Z" fill="#fff" opacity=".14"/><path d="${step}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${T0() ? `<path d="${f}" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="2 6" stroke-linecap="round"/>${dots}` : ''}<path d="M${tx} ${y(M.rest)}V${b}" stroke="#ffc43d" stroke-width="2"/><circle cx="${tx}" cy="${y(M.rest)}" r="8" fill="#ffc43d" stroke="var(--hero)" stroke-width="3"/><text x="${nx}" y="${Math.max(16, y(M.rest) - 12)}" text-anchor="${side ? 'start' : 'middle'}" font-weight="700">باقي ${nf.format(M.rest)}</text><text x="${W - 8}" y="${H - 6}" text-anchor="start">${M.sal.length ? 'المرتب ' : ''}${dShort.format(M.start)}</text><text x="8" y="${H - 6}" text-anchor="end">${dShort.format(M.end)}</text>${tx > 110 && tx < W - 130 ? `<text x="${tx}" y="${H - 6}" text-anchor="middle">النهارده</text>` : ''}<g id="hair"></g>`;
+  s.innerHTML = `<path d="M8 ${b}H${W - 8}" stroke="#fff" opacity=".35"/><path d="${step}V${b}Z" fill="#fff" opacity=".14"/><path d="${step}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${T0() ? `<path d="${f}" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="2 6" stroke-linecap="round"/>${dots}` : ''}<path d="M${tx} ${y(M.rest)}V${b}" stroke="#ffc43d" stroke-width="2"/><circle cx="${tx}" cy="${y(M.rest)}" r="8" fill="#ffc43d" stroke="var(--hero)" stroke-width="3"/><text x="${nx}" y="${Math.max(16, y(M.rest) - 12)}" text-anchor="${side ? 'start' : 'middle'}" font-weight="700" stroke="var(--hero)" stroke-width="6" paint-order="stroke" stroke-linejoin="round">باقي ${nf.format(M.rest)}</text><text x="${W - 8}" y="${H - 6}" text-anchor="start">${M.sal.length ? 'المرتب ' : ''}${dShort.format(M.start)}</text><text x="8" y="${H - 6}" text-anchor="end">${dShort.format(M.end)}</text>${tx > 110 && tx < W - 130 ? `<text x="${tx}" y="${H - 6}" text-anchor="middle">النهارده</text>` : ''}<g id="hair"></g>`;
 }
-const T0 = () => M.T.inn > 0;
+const T0 = () => M.on;
 function hover(e) {
-  if (!geo) return; const r = $('chart').getBoundingClientRect(), px = e.clientX - r.left, d = Math.max(0, Math.min(M.at, Math.round((geo.W - 8 - px) / (geo.W - 16) * geo.span)));
+  if (!geo) return; const r = $('chart').getBoundingClientRect(), px = e.clientX - r.left, d = Math.max(geo.d0, Math.min(M.at, Math.round((geo.W - 8 - px) / (geo.W - 16) * geo.span)));
   $('hair').innerHTML = `<path d="M${geo.x(d)} ${geo.t}V${geo.b}" stroke="#fff" opacity=".6"/><circle cx="${geo.x(d)}" cy="${geo.y(pts[d])}" r="5" fill="#fff"/>`;
   $('read').innerHTML = `${dLong.format(plus(M.start, d))}: كان باقي ${n0(pts[d])} جنيه`;
 }
@@ -341,7 +386,7 @@ function sheet(t) {
   $('sheet').innerHTML = `<div class="head"><h2>${t ? 'تعديل الحركة' : 'حركة جديدة'}</h2><button data-close>إقفال</button></div>
   ${t ? '' : `<label for="fast">اكتبها أو قولها من مايك الكيبورد</label><input id="fast" placeholder="مثلًا: بنزين 500" autocomplete="off" enterkeyhint="done">`}
   <label for="amt">المبلغ بالجنيه</label><input id="amt" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(E.amt || '')}">${E.fc ? `<p class="sub" style="text-align:center">في رسالة البنك: ${esc(money(E.fa, E.fc))}</p>${old1 ? `<button class="alt" id="rate" data-v="${Math.round(E.fa * old1)}">بسعر آخر مرة: حوالي ${nf.format(E.fa * old1)} جنيه</button>` : ''}` : ''}
-  ${isCash ? '<p class="sub">سحب الكاش بيتحسب مصروف لحد ما تسجّل راح في إيه.</p>' : `<div class="seg" id="seg"></div><p style="margin:14px 0 8px" class="sub">راحت في إيه</p><div class="grid" id="grid"></div>`}
+  ${isCash ? '<p class="sub">سحب الكاش بيتحسب مصروف لحد ما تسجّل راح في إيه.</p>' : `<div class="seg" id="seg"></div><p style="margin:14px 0 8px" class="sub">راحت في إيه</p><div class="grid" id="grid"></div><div id="accp"></div>`}
   <div class="two"><div><label for="nm">المكان أو ملاحظة</label><input id="nm" value="${esc(E.name)}" maxlength="40" autocomplete="off"></div><div><label for="dt">اليوم، لو مش النهارده</label><input id="dt" type="date" max="${iso(now())}" value="${E.ts ? iso(E.ts) : ''}"></div></div>
   <button class="go" id="save">${t ? 'احفظ التعديل' : 'سجّل'}</button>${t ? '<button class="alt red" id="del">امسح الحركة</button>' : ''}`;
   parts(); dlg.showModal(); if (!t) $('fast').focus();
@@ -351,6 +396,9 @@ function parts() {
   const segs = E.old ? [] : [['out|cash', 'صرف كاش'], ['out|card', 'صرف بالكارت'], ['in|card', 'دخل'], ['later', 'هيتدفع بعدين']];
   $('seg').innerHTML = segs.map(([k, l]) => `<button class="pill" data-seg="${k}" aria-pressed="${E.dir + '|' + (E.dir === 'in' ? 'card' : E.pay) === k}">${l}</button>`).join('');
   $('grid').innerHTML = catsFor(E.dir === 'in' ? 'in' : 'out').map(c => `<button data-pick="${c}" aria-pressed="${E.cat === c}">${ic(c)}${catName(c)}</button>`).join('');
+  const A = M.acc.A, src = accOf(E, A), inn = E.dir === 'in' || E.dir === 'back' || E.kind === 'in', S = A.filter(a => a.kind !== 'save' && a.on !== 'cash' || a.id === E.ac || E.cat === 'move'), pills = (k, l, on) => `<div class="strip" style="padding-block:4px">${l.map(a => `<button class="pill" data-${k}="${esc(a.id)}" aria-pressed="${a.id === on}">${esc(a.name)}</button>`).join('')}</div>`;
+  $('accp').innerHTML = !A.length || E.kind === 'cardpay' ? '' : (E.pay !== 'cash' && S.length > 1 ? `<p class="sub" style="margin-top:14px">${inn ? 'في حساب' : 'من حساب'}</p>` + pills('ac', S, src?.id) : '')
+    + (E.cat === 'move' && !inn && A.length > 1 ? '<p class="sub" style="margin-top:14px">راحت لحساب</p>' + pills('to', A.filter(a => a.id !== src?.id), E.to) : '');
 }
 const num = s => { const v = parseFloat(Reader.clean(s).replace(/,/g, '')); return v > 0 && v < 1e9 ? Math.round(v * 100) / 100 : 0; };
 function saveSheet() {
@@ -359,13 +407,13 @@ function saveSheet() {
   const at = old => { if (!dv) return old || now(); if (old && iso(old) === dv) return old; const [y, m, d] = dv.split('-').map(Number), x = new Date(); x.setFullYear(y, m - 1, d); return x.getTime(); };
   if (!E.old) {
     const cat = E.cat || (E.dir === 'in' ? 'income' : 'other');
-    addTx({ ts: at(), amt, name: name || catName(cat), cat, dir: cat === 'move' ? 'move' : E.dir, pay: E.dir === 'in' ? 'card' : E.pay, src: 'man' }); dlg.close(); return;
+    addTx({ ts: at(), amt, name: name || catName(cat), cat, dir: cat === 'move' ? 'move' : E.dir, pay: E.dir === 'in' ? 'card' : E.pay, src: 'man', ...(E.ac ? { ac: E.ac } : {}), ...(cat === 'move' && E.to ? { to: E.to } : {}) }); dlg.close(); return;
   }
-  const o = E.old, ch = { amt, name: name || o.name, ts: at(o.ts), cat: E.cat, dir: E.cat === 'move' ? 'move' : o.dir === 'move' ? 'out' : o.dir };
+  const o = E.old, ch = { amt, name: name || o.name, ts: at(o.ts), cat: E.cat, dir: E.cat === 'move' ? 'move' : o.dir === 'move' ? 'out' : o.dir, ...(E.ac ? { ac: E.ac } : {}), ...(E.cat === 'move' && E.to ? { to: E.to } : o.to ? { to: '' } : {}) };
   if (ch.ts === o.ts) delete ch.ts;
   const recat = E.cat !== o.cat, k = Reader.key(ch.name), prev = docs[idOf(o)], pc = docs['cfg-' + mode()], m = mode();
   put(idOf(o), old => over(o) ? { ...(old || {}), ...ch } : { ...old, ...ch });
-  if (recat && k && !['سحب كاش', 'تحويل', 'مشتريات'].includes(ch.name)) setCfg(c => ({ rules: { ...c.rules, [k]: E.cat } }));
+  if (recat && k && !['سحب كاش', 'تحويل', 'مشتريات'].includes(ch.name)) setCfg(c => ({ rules: { ...c.rules, [k]: E.cat }, ...(E.cat === 'move' && E.to ? { tos: { ...(c.tos || {}), [k]: E.to } } : {}) }));
   dlg.close();
   toast(recat ? `تمام، "${ch.name}" هيتسجل "${catName(E.cat)}" من هنا ورايح.` : 'اتعدلت.', () => { put(idOf(o), () => prev || null); if (recat) put('cfg-' + m, () => pc || null); });
 }
@@ -420,7 +468,41 @@ function savePlan() {
   const o = L.old, id = o ? o.id : 'f-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), prev = docs[id], m = mode();
   put(id, old => ({ m, made: now(), no: [], ...(old || {}), name, cat, ...v })); dlg.close(); toast(o ? 'اتعدل.' : `"${name}" اتضاف، يوم ${dShort.format(v.due)}.`, () => put(id, () => prev || null));
 }
-const payCom = (c, pay) => addTx({ ts: now(), amt: c.amt, name: c.name, cat: c.cat, dir: 'out', pay, src: 'man', cid: c.id });
+// Something due before the balance was typed may already be out of it: ask, so it is not taken twice.
+function payAsk(c) {
+  const a = M.acc.on && accOf({ pay: 'card' }, M.acc.A), was = a && docs[a.id].at; if (!a || day0(c.due) > day0(was)) return payCom(c, 'card');
+  $('sheet').innerHTML = `<div class="head"><h2>${esc(c.name)}: اتدفع إمتى؟</h2><button data-close>إقفال</button></div><button class="go" id="paynow">دلوقتي، اخصمه من رصيدي</button><button class="alt" id="paywas">من قبل ما أكتب رصيدي</button>`;
+  $('paynow').onclick = () => { dlg.close(); payCom(c, 'card'); }; $('paywas').onclick = () => { dlg.close(); payCom(c, 'card', Math.max(M.start, Math.min(c.due, was - 6e4))); }; dlg.showModal();
+}
+const payCom = (c, pay, ts) => addTx({ ts: ts || now(), amt: c.amt, name: c.name, cat: c.cat, dir: 'out', pay, src: 'man', cid: c.id });
+
+/* ---------- one account: its name, what it is for, and what is in it now ---------- */
+let N = null;
+const ONS = { spend: [...BANKS, 'cash', ''], save: [...BANKS, ''], credit: BANKS }, onName = (k, o) => k === 'spend' ? o === 'cash' ? 'كاش في إيدي' : o ? 'حساب ' + o : 'حساب تاني' : k === 'save' ? o ? 'مدخرات ' + o : 'مدخرات' : 'كريدت ' + o;
+function account(a, kind) {
+  N = { old: a || null, kind: a ? a.kind : kind || 'spend', on: a ? a.on : 'CIB', bal: a ? Math.round((a.kind === 'credit' ? Math.max(0, -a.now) : a.now) * 100) / 100 : '' };
+  $('sheet').innerHTML = `<div class="head"><h2>${a ? esc(a.name) : 'حساب جديد'}</h2><button data-close>إقفال</button></div>
+  <label for="ab" id="abl"></label><input id="ab" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(N.bal)}">
+  <p class="sub" id="abs" style="text-align:center"></p>${a ? '' : '<div class="seg" id="akd" style="grid-template-columns:repeat(3,1fr)"></div>'}<div class="strip" id="aon"></div>
+  <label for="an">الاسم</label><input id="an" maxlength="30" autocomplete="off" value="${esc(a ? a.name : '')}"><button class="go" id="accgo">${a ? 'احفظ' : 'ضيفه'}</button>${a ? '<button class="alt red" id="accrm">شيل الحساب من هنا</button>' : ''}`;
+  accParts(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
+function accParts() {
+  if (!ONS[N.kind].includes(N.on)) N.on = ONS[N.kind][0];
+  $('abl').textContent = N.kind === 'credit' ? 'عليك كام للبنك دلوقتي' : N.kind === 'save' ? 'فيه كام دلوقتي' : 'معاك كام دلوقتي'; $('ab').setAttribute('aria-describedby', 'abs');
+  $('abs').textContent = N.kind === 'credit' ? 'اللي عليك، مش الحد المتاح في رسالة البنك.' : N.kind === 'save' ? 'مش بيدخل في رقم الصرف اليومي.' : N.on === 'cash' ? 'السحب من البنك بيزوّده، واللي بتسجله كاش بيتخصم منه.' : N.on ? 'لو رسالة الديبت فيها الرصيد، هيتظبط عليها لوحده.' : 'بيتحرك باللي بتسجله عليه بإيدك.';
+  if ($('akd')) $('akd').innerHTML = Object.entries(AK).map(([k, l]) => `<button class="pill" data-akind="${k}" aria-pressed="${N.kind === k}">${l}</button>`).join('');
+  $('aon').innerHTML = N.old ? '' : ONS[N.kind].map(o => `<button class="pill" data-aon="${o}" aria-pressed="${N.on === o}">${o === 'cash' ? 'كاش' : o || 'غيرهم'}</button>`).join('');
+  $('an').placeholder = onName(N.kind, N.on);
+}
+function saveAcc() {
+  const raw = Reader.clean($('ab').value).replace(/,/g, '').trim(), bal = Math.round(parseFloat(raw) * 100) / 100, o = N.old, name = $('an').value.trim() || onName(N.kind, N.on), m = mode();
+  if (!/^\d+(\.\d+)?$/.test(raw) && !(o && +raw === N.bal) || bal >= 1e9) { $('ab').focus(); return toast('اكتب الرقم الأول. لو مفيش حاجة اكتب 0.'); }
+  if (!o && N.kind !== 'save' && N.on) { const x = M.acc.A.find(a => a.kind === N.kind && a.on === N.on); if (x) return toast(`"${x.name}" متضاف. دوس عليه وعدّل رصيده.`); }
+  const id = o ? o.id : 'a-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), prev = docs[id];
+  put(id, old => ({ m, made: now(), kind: N.kind, on: N.on, ...(old || {}), name, ...(o && bal === N.bal ? {} : { bal, at: now() }) }));
+  dlg.close(); toast(o ? 'اتظبط.' : `"${name}" اتضاف.`, () => put(id, () => prev || null));
+}
 
 /* ---------- settings and commitments ---------- */
 function settings() {
@@ -530,7 +612,17 @@ document.addEventListener('click', e => {
   else if (b.id === 'rate') $('amt').value = d.v;
   else if (d.bank) { tab = 'list'; chip = 'bank:' + d.bank; draw(); scrollTo(0, 0); }
   else if (b.id === 'del') { const o = E.old, id = idOf(o), prev = docs[id], half = o.mid && docs[o.mid]; put(id, () => over(o) ? { del: true } : null); if (half) put(o.mid, () => null); dlg.close(); toast('اتمسحت.', () => { put(id, () => prev || null); if (half) put(o.mid, () => half); }); }
-  else if (d.pay) { const c = M.coms.find(c => c.id === d.pay); if (c) payCom(c, 'card'); }
+  else if (d.pay) { const c = M.coms.find(c => c.id === d.pay); if (c) payAsk(c); }
+  else if (d.acc) { const x = M.acc.A.find(a => a.id === d.acc); if (x) account(x); }
+  else if (d.newacc) account(null, d.newacc);
+  else if (b.id === 'addacc') account();
+  else if (d.akind) { N.kind = d.akind; accParts(); }
+  else if ('aon' in d) { N.on = d.aon; accParts(); }
+  else if (b.id === 'accgo') saveAcc();
+  else if (b.id === 'accrm') { const id = N.old.id, prev = docs[id]; put(id, () => null); dlg.close(); toast('اتشال من هنا. حركاته زي ما هي.', () => put(id, () => prev || null)); }
+  else if (d.ac) { E.ac = d.ac; if (E.to === d.ac) E.to = ''; parts(); }
+  else if (d.to) { E.to = d.to; parts(); }
+  else if (b.id === 'copycode' && setup?.c) navigator.clipboard.writeText(setup.c).then(() => toast('اتنسخ. افتح الأبلكيشن والصقه.'), () => toast('ماتنسخش. جرّب تاني.'));
   else if (b.id === 'addlater' || b.id === 'addonce') plan();
   else if (d.once) { const o = M.once.find(o => o.id === d.once); if (o) plan(o); }
   else if (d.kind) { L.kind = d.kind; planParts(); }
@@ -543,13 +635,13 @@ document.addEventListener('click', e => {
   else if (b.id === 'cgo') { const a = num($('ca').value), day = Math.round(num($('cd').value)), name = $('cn').value.trim(); if (!name || !a || day < 1 || day > 31) return toast('اكتب الاسم والمبلغ واليوم من 1 لـ 31.'); const cat = $('cc').value; setCfg(c => ({ commits: [...c.commits, { id: 'c' + Date.now().toString(36), name, amt: a, day, cat }] })); settings(); toast(`"${name}" اتضاف.`); }
   else if (d.rmc) { const m = mode(), p = docs['cfg-' + m]; setCfg(c => ({ commits: c.commits.filter(x => x.id !== d.rmc) })); settings(); toast('اتشال.', () => { put('cfg-' + m, () => p || null); if (dlg.open) settings(); }); }
   else if (b.id === 'swap') { const v = mode() === 'real' ? 'demo' : 'real'; $('msg').value = $('got').innerHTML = ''; R = null; put('mode', () => ({ v })); dlg.close(); tab = 'home'; draw(); scrollTo(0, 0); }
-  else if (b.id === 'reset') { for (const k of Object.keys(docs)) if (k.startsWith('o-') || k === 'cfg-demo' || ((k.startsWith('t-') || k.startsWith('f-')) && docs[k].m === 'demo')) put(k, () => null); dlg.close(); toast('التجربة رجعت زي الأول.'); }
+  else if (b.id === 'reset') { for (const k of Object.keys(docs)) if (k.startsWith('o-') || k === 'cfg-demo' || ((/^[taf]-/.test(k)) && docs[k].m === 'demo')) put(k, () => null); dlg.close(); toast('التجربة رجعت زي الأول.'); }
   else if (d.copy) { const v = PHONE[+d.copy][2](); navigator.clipboard.writeText(v).then(() => toast('اتنسخ.'), () => { $('sheet').innerHTML = `<div class="head"><h2>انسخها بإيدك</h2><button data-close>إقفال</button></div><textarea id="cp" dir="ltr" readonly></textarea>`; $('cp').value = v; dlg.showModal(); $('cp').select(); }); }
   else if (b.id === 'link') connect(true);
   else if (d.ex) { $('msg').value = EX[+d.ex][1](); parseMsg(); }
   else if (b.id === 'take' && R) {
     const f = $('fx'), dv = $('day')?.value; if (dv && dv !== iso(R.ts)) { const [y, m, d] = dv.split('-').map(Number), x = new Date(R.ts); x.setFullYear(y, m - 1, d); if (x.getTime() > now()) return toast('اليوم ده لسه ماجاش.'); R.ts = x.getTime(); }
-    addTx({ made: now(), at: R.at, ...(R.dup ? { twice: 1 } : {}), ts: R.ts, amt: f ? num(f.value) : R.amt, name: R.name, cat: R.cat, dir: R.dir, pay: 'card', src: 'sms', kind: R.kind, ...(R.card ? { card: R.card } : {}), ...(R.bank ? { bank: R.bank } : {}), ...(f ? { fa: R.amt, fc: R.cur } : {}) }); $('msg').value = ''; $('got').innerHTML = ''; R = null;
+    addTx({ made: now(), at: R.at, ...(R.dup ? { twice: 1 } : {}), ts: R.ts, amt: f ? num(f.value) : R.amt, name: R.name, cat: R.cat, dir: R.dir, pay: 'card', src: 'sms', kind: R.kind, ...(R.card ? { card: R.card } : {}), ...(R.bank ? { bank: R.bank } : {}), ...(R.bal !== undefined && R.at === 'min' ? { bal: R.bal } : {}), ...(f ? { fa: R.amt, fc: R.cur } : {}) }); $('msg').value = ''; $('got').innerHTML = ''; R = null;
   }
 });
 document.addEventListener('input', e => {
@@ -559,7 +651,7 @@ document.addEventListener('input', e => {
   else if (i === 'pa' || i === 'pd') how();
   else if (i === 'fast') { const r = Reader.quick(e.target.value); if (r) { $('amt').value = r.amt; $('nm').value = r.name; const rule = cfg().rules[Reader.key(r.name)]; const c = rule || r.cat; if (sameSide(c, E.dir)) { E.cat = c; parts(); } } }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['fast', 'amt', 'nm'].includes(e.target.id)) { e.preventDefault(); saveSheet(); } else if (e.key === 'Enter' && ['pa', 'pn', 'pm'].includes(e.target.id)) { e.preventDefault(); savePlan(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['fast', 'amt', 'nm'].includes(e.target.id)) { e.preventDefault(); saveSheet(); } else if (e.key === 'Enter' && ['pa', 'pn', 'pm'].includes(e.target.id)) { e.preventDefault(); savePlan(); } else if (e.key === 'Enter' && ['ab', 'an'].includes(e.target.id)) { e.preventDefault(); saveAcc(); } });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 // Coming back to the page, from the Home Screen too, reads the bank movements again right away.
 const back = () => { if (document.hidden) return; draw(); if (watching && mcp && now() - readAt > 5e4) mcp.invalidate?.(GS)?.catch?.(() => {}); };
@@ -567,7 +659,7 @@ document.addEventListener('visibilitychange', back); addEventListener('pageshow'
 
 /* a new version of the page keeps what was being typed */
 const hot = window.claude?.hot, F = ['fast', 'amt', 'nm', 'dt', 'sv', 'cn', 'ca', 'cd', 'pa', 'pn', 'pd', 'pm'];
-hot?.snapshot?.(() => ({ tab, chip, q, msg: Reader.read($('msg').value).why === 'secret' ? '' : $('msg').value, open: dlg.open && $('plango') ? 'plan' : dlg.open && $('save') ? 'tx' : dlg.open ? 'set' : '', tx: E?.old?.id || '', l: L && { kind: L.kind, cat: L.cat, id: L.old?.id || '' }, e: E && { dir: E.dir, pay: E.pay, cat: E.cat }, f: F.map(i => $(i)?.value ?? null) }));
+hot?.snapshot?.(() => ({ tab, chip, q, msg: Reader.read($('msg').value).why === 'secret' ? '' : $('msg').value, open: dlg.open && $('plango') ? 'plan' : dlg.open && $('save') ? 'tx' : dlg.open && $('svgo') ? 'set' : '', tx: E?.old?.id || '', l: L && { kind: L.kind, cat: L.cat, id: L.old?.id || '' }, e: E && { dir: E.dir, pay: E.pay, cat: E.cat }, f: F.map(i => $(i)?.value ?? null) }));
 const boot = s => { if (s && s.tab) { tab = s.tab; chip = s.chip; q = s.q || ''; $('q').value = q; $('msg').value = s.msg || ''; } draw(); if (s?.msg) parseMsg(); if (s?.open === 'set') settings(); if (s?.open === 'plan') { plan(s.l.id ? M.once.find(o => o.id === s.l.id) : null); L.kind = s.l.kind; L.cat = s.l.cat; planParts(); } if (s?.open === 'tx') { sheet(s.tx ? M.l.find(t => t.id === s.tx) : null); Object.assign(E, s.e); parts(); } if (s?.open) F.forEach((i, k) => { if ($(i) && s.f[k] != null) $(i).value = s.f[k]; }); if (s?.open === 'plan') how(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }
