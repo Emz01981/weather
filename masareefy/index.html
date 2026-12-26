@@ -118,6 +118,7 @@ dialog::backdrop{background:#0009}
 #door b{color:#fff;unicode-bidi:isolate}
 #door label{color:#dbe6ff;text-align:start}
 #door input{background:#fff;color:#10131a;border-color:transparent;color-scheme:light}
+#door .hid{-webkit-text-security:disc}
 #door .pin{font-size:28px;letter-spacing:.4em;text-align:center;font-weight:700}
 #door .go{background:#ffc43d;color:#1a1300}
 #door .alt{color:#fff;text-decoration:underline;text-underline-offset:4px}
@@ -136,6 +137,7 @@ body.away::after{content:"";position:fixed;inset:0;z-index:99;background:var(--h
 <main class="in">
  <div id="home">
   <div class="cols"><div>
+   <section id="accsec" hidden><div class="head"><h2 id="acch">حساباتي</h2><button id="addacc">ضيف</button></div><div id="accs"></div><div class="sum" id="accsum"></div></section>
    <section><h2>الرقم ده جه منين</h2><div class="sum" id="sum"></div><p class="sub" id="sumfx"></p></section>
    <section><div class="head"><h2>خد بالك</h2><button id="moretips">كل النصايح</button></div><div id="tip1"></div></section>
    </div><div>
