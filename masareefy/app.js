@@ -290,7 +290,14 @@ function model() {
   }
   for (const o of once) { Object.assign(o, part(o, { sal, start, end })); o.paid = !!o.hit; o.now = o.paid && o.hit.ts >= start; }
   const kept = once.filter(o => o.now).reduce((s, o) => s + o.saved, 0);
+  // With a latest payday, each monthly commitment belongs to one salary: the one that opens the month it falls in. What was due before the person's first day here was settled before it.
+  const day1 = day0(seen), open1 = pd ? plus(nextDay(pd, sal.length ? start : seen), -6) : 0;
   const coms = C.commits.map(c => {
+    if (pd) {
+      let due = nextDay(c.day, sal.length ? open1 : day1), later = !sal.length && due >= open1; if (due < day1) { due = nextDay(c.day, plus(due, 1)); later = true; }
+      const hit = l.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && t.ts >= plus(due, -6) && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
+      return { ...c, share: later ? 0 : c.amt, later, paid: !!hit, due };
+    }
     const hit = cur.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
     const d = new Date(start), lim = x => new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); let due = new Date(d.getFullYear(), d.getMonth(), 1); due.setDate(Math.min(c.day, lim(due)));
     if (due.getTime() < start) { due = new Date(d.getFullYear(), d.getMonth() + 1, 1); due.setDate(Math.min(c.day, lim(due))); }
@@ -355,7 +362,7 @@ const tipH = t => `<div class="tip${t.warn ? ' warn' : ''}"><span class="ic">${i
 const laterText = t => M.l.find(x => !x.fc && x.dir === 'out' && x.kind === 'buy' && x.bank === t.bank && x.card === t.card && samePlace(x.name, t.name) && x.ts >= t.ts && x.ts - t.ts < 10 * DAY && Math.abs(x.amt - t.amt) < t.amt * .12 && !(docs[idOf(t)]?.nope || []).includes(x.id));
 const setAside = o => !M.sal.length ? 'هنحسب نصيبه أول ما تسجّل المرتب' : `شايلين له ${n0(o.share + o.saved)} لحد دلوقتي`;
 const comRow = c => c.card ? `<div class="row w"><span class="ic">${ic('card')}</span><button class="n" data-acc="${esc(c.id)}">دفعة ${esc(c.name)}<small>${!c.miss ? c.card.with !== 'day' ? c.later ? `${n0(c.amt)} جنيه، هتتخصم من المرتب الجاي${c.card.again ? '. عدّلها لو الكشف اتغيّر' : ''}` : `${n0(c.amt)} جنيه، من المرتب اللي نزل` : `${c.due < day0(now()) ? 'كان معادها ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.later ? '، من المرتب الجاي' : ''}` : 'ناقص تكتب هتدفع كام'}</small></button>${c.miss ? `<button class="pill" data-acc="${esc(c.id)}">اكتبها</button>` : c.later ? `<button class="pill" data-acc="${esc(c.id)}">تعديل</button>` : `<button class="pill" data-paycard="${esc(c.id)}">اتدفعت</button>`}</div>` : c.inst ? `<button class="row w" data-inst="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${dShort.format(c.due)}، قسط على الكريدت</small></span><span class="a">${n0(c.amt)}</span></button>` : c.once ? `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-once="${esc(c.id)}">${esc(c.name)}<small>${c.due < day0(now()) ? 'كان معاده ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.n > 1 ? '<br>' + setAside(c) : ''}</small></button><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`
-  : `<div class="row"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر</small></span><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
+  : `<div class="row"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.later ? `${n0(c.amt)} جنيه كل شهر، من المرتب الجاي` : `${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر`}</small></span><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
 function draw() {
   fresh(); M = model(); const real = mode() === 'real', { T } = M, empty = !M.cur.length && !M.l.length;
   $('tag').hidden = real;
@@ -369,7 +376,7 @@ function draw() {
     $('under').innerHTML = !M.on ? APP ? M.acc.A.length ? 'فاضل الحساب اللي بتصرف منه. ضيفه من "حساباتي" تحت.' : 'ضيف حساباتك من "حساباتي" تحت.' : 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ما وصلش هنا. لو نزل، الصق رسالته في "رسالة البنك".' + (M.acc.on ? ' حاسبينها على أسبوع لحد ما ينزل.' : '') : M.acc.on && !M.sal.length ? `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}${M.C.paylast ? `محسوبة على ${days(M.left)}، لحد ${dShort.format(M.last)}، آخر معاد للمرتب.` : `حاسبينها على ${days(M.left)}، لحد أول الشهر. أول ما المرتب يتسجل هنحسب على معاده.`}` : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}${M.C.paylast && APP ? `محسوبة على ${days(M.left)}، لحد ${dShort.format(M.last)}، آخر معاد للمرتب.` : `المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`}`;
     const s = (a, b, key) => `<div${key === undefined ? '' : key ? ' class="k1"' : ' class="k0"'}><span>${a}</span><span>${b}</span></div>`, lastSal = M.sal[M.sal.length - 1];
     const gap = M.acc.on ? M.acc.A.filter(a => a.miss) : []; if (gap.length) $('under').innerHTML += ` الرقم ده من غير دفعة ${gap.map(a => esc(a.name)).join(' و')}. اكتبها تحت في "لسه هيتدفع".`;
-    $('sum').innerHTML = M.acc.on ? s('معاك في اللي بتصرف منه', n0(M.acc.money)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + (M.savings >= 1 ? s('الادخار بتاعك', '− ' + n0(M.savings)) : '') + s(`المتاح على ${days(M.left)}`, n0(M.free), 1) + M.coms.filter(c => c.card && c.later && c.card.with !== 'day').map(c => s(`محجوز من المرتب الجاي، دفعة ${esc(c.name)}`, n0(c.amt), 0)).join('') : s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
+    $('sum').innerHTML = M.acc.on ? s('معاك في اللي بتصرف منه', n0(M.acc.money)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + (M.savings >= 1 ? s('الادخار بتاعك', '− ' + n0(M.savings)) : '') + s(`المتاح على ${days(M.left)}`, n0(M.free), 1) + (v => v >= 1 ? s('محجوز من المرتب الجاي', n0(v), 0) : '')(M.coms.filter(c => c.later && !c.paid).reduce((v, c) => v + c.amt, 0)) : s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
     accDraw(s);
     const F = M.cur.filter(t => t.fc && t.dir !== 'move'), todo = F.filter(t => !t.amt), add = l => { const o = {}; for (const t of l) o[t.fc] = (o[t.fc] || 0) + (t.dir === 'in' || t.dir === 'back' ? -1 : 1) * t.fa; return Object.entries(o).filter(e => Math.abs(e[1]) > .004).map(([c, v]) => esc(money(Math.abs(v), c)) + (v < 0 ? ' داخلين' : '')).join(' و'); };
     const ES = F.filter(t => t.est), E1 = ES.filter(t => M.own.includes(t)), last = F.find(t => t.est);
@@ -442,7 +449,7 @@ function chart() {
   const max = Math.max(1, ...pts), y = v => b - Math.max(0, v) / max * (b - t);
   const step = pts.map((v, i) => i < d0 ? '' : i > d0 ? `H${x(i)}V${y(v)}` : `M${x(i)} ${b}V${y(v)}`).join('');
   let v = M.rest, f = `M${x(M.at)} ${y(v)}`, dots = '';
-  const open = M.coms.filter(c => !c.paid);
+  const open = M.coms.filter(c => !c.paid && !c.later);
   for (let d = M.at + 1; d <= span; d++) { v -= Math.max(0, M.perDay); f += `L${x(d)} ${y(v)}`; for (const c of open) if (Math.max(M.at + 1, diff(M.start, c.due)) === d) { v -= c.share; f += `V${y(v)}`; dots += `<circle cx="${x(d)}" cy="${y(v)}" r="5" fill="var(--hero)" stroke="#fff" stroke-width="2.500"/>`; } }
   geo = { d0, x, y, span, W, t, b };
   const tx = x(M.at), side = tx > 130, nx = side ? tx - 13 : Math.max(62, tx);
