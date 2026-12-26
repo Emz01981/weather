@@ -80,6 +80,9 @@ button{font:inherit;color:inherit}
 .feel{color:#d5e3e8;font-size:14px}
 .hl{text-align:start;font-size:14px;color:#d5e3e8;padding-top:6px}
 .hl b{display:block;font-size:20px;color:var(--ink);font-weight:600}
+[dir=rtl] .hcap{padding-bottom:34px;background:linear-gradient(180deg,rgba(6,19,28,.5),rgba(6,19,28,.42) 72%,rgba(6,19,28,0))}
+[dir=rtl] .feel{color:var(--ink);font-size:16px;margin-top:2px}
+[dir=rtl] .hl{color:var(--ink)}
 .rain line{animation:fall .9s linear infinite}
 @keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(40px)}}
 </style>
@@ -335,29 +338,36 @@ function rainInfo(w){
   return {rows,wet,n:wet.length,N:rows.length,cs,first:ss[0]||null,med:ss[Math.floor((ss.length-1)/2)]||null,end,pk:Math.max(0,...wet.map(r=>r.mx))};
 }
 
+/* In Arabic the texts fall on the clouds, so there the picture is laid out differently: nothing light in the top half
+   (y under 140) except one small cloud in the gap between the two texts. */
 function scene(w,a){
+  $('scene').setAttribute('preserveAspectRatio',EN?'xMidYMax slice':'xMidYMax meet');
   const c=w.current,day=c.is_day,code=c.weather_code,wet=a.rl>0||(code>=51&&code<=67)||code>=80;
   const cloudy=code>=2||a.rl>0,fog=a.fl>0||code===45||code===48;
-  const sky=day?(wet?['#5d7d8c','#9fb4bd']:['#4f9cc7','#bfdbe8']):(wet?['#08141c','#1d3442']:['#06131c','#163447']);
+  const sky=day?(EN?(wet?['#5d7d8c','#9fb4bd']:['#4f9cc7','#bfdbe8']):(wet?['#46626f','#8ea5af']:['#2f7dab','#a9cfe2'])):(wet?['#08141c','#1d3442']:['#06131c','#163447']);
   const water=[0,10,26][a.rl],wy=262-water;
   const villas=[[8,70,58],[92,96,76],[204,64,52],[282,108,70]];
-  let s='<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+sky[0]+'"/><stop offset="1" stop-color="'+sky[1]+'"/></linearGradient>'
+  let s='<defs><linearGradient id="sk" gradientUnits="userSpaceOnUse" x1="0" y1="'+(EN?0:60)+'" x2="0" y2="'+(EN?300:262)+'"><stop offset="0" stop-color="'+sky[0]+'"/><stop offset="1" stop-color="'+sky[1]+'"/></linearGradient>'
    +'<linearGradient id="wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb7d8" stop-opacity=".85"/><stop offset="1" stop-color="#1d5470"/></linearGradient>'
    +'<g id="cl"><ellipse cx="0" cy="0" rx="42" ry="22"/><ellipse cx="28" cy="-12" rx="30" ry="24"/><ellipse cx="-26" cy="-6" rx="24" ry="18"/><ellipse cx="50" cy="4" rx="26" ry="16"/></g></defs>'
-   +'<rect width="400" height="300" fill="url(#sk)"/>';
+   +'<rect x="-600" y="-300" width="1600" height="600" fill="url(#sk)"/>';
   s+=day?'<circle cx="88" cy="168" r="28" fill="#ffd27a" opacity="'+(cloudy?.45:1)+'"/>':'<circle cx="88" cy="168" r="30" fill="#e9eef0" opacity=".08"/><circle cx="88" cy="168" r="17" fill="#e9eef0" opacity="'+(cloudy?.5:.95)+'"/>';
-  if(cloudy){s+='<use href="#cl" x="110" y="96" fill="'+(wet?'#c3cfd5':'#eef4f6')+'" opacity=".95"/><use href="#cl" x="270" y="120" fill="'+(wet?'#aebcc3':'#e2ebef')+'" opacity=".9"/>'}
-  if(wet){s+='<g class="rain" stroke="#cfe6f3" stroke-width="1.6" stroke-linecap="round" opacity=".8">';
-    for(let x=60;x<380;x+=18){const y=130+((x*7)%40);s+='<line x1="'+x+'" y1="'+y+'" x2="'+(x-4)+'" y2="'+(y+12)+'" style="animation-delay:-'+((x%5)/5).toFixed(1)+'s"/>'}s+='</g>'}
-  s+='<rect x="0" y="262" width="400" height="38" fill="#0a1c26"/><rect x="0" y="262" width="400" height="3" fill="#33505e"/>';
+  if(cloudy&&!EN)for(const [x,y,z] of [[186,28,.4],[228,184,.85],[56,186,.7],[368,178,.6]])s+='<use href="#cl" transform="translate('+x+' '+y+') scale('+z+')" fill="'+(wet?'#c3cfd5':'#eef4f6')+'" opacity=".92"/>';
+  if(cloudy&&EN){s+='<use href="#cl" x="110" y="96" fill="'+(wet?'#c3cfd5':'#eef4f6')+'" opacity=".95"/><use href="#cl" x="270" y="120" fill="'+(wet?'#aebcc3':'#e2ebef')+'" opacity=".9"/>'}
+  const rain=(x0,x1,y0)=>{let r='<g class="rain" stroke="#cfe6f3" stroke-width="1.6" stroke-linecap="round" opacity=".8">';
+    for(let x=x0;x<x1;x+=18){const y=y0+((x*7+1400)%40);r+='<line x1="'+x+'" y1="'+y+'" x2="'+(x-4)+'" y2="'+(y+12)+'" style="animation-delay:-'+(((x+175)%5)/5).toFixed(1)+'s"/>'}return r+'</g>'};
+  if(wet&&EN)s+=rain(60,380,130);
+  s+='<rect x="-600" y="262" width="1600" height="38" fill="#0a1c26"/><rect x="-600" y="262" width="1600" height="3" fill="#33505e"/>';
   for(const [x,wd,h] of villas){const y=262-h;
     s+='<rect x="'+x+'" y="'+y+'" width="'+wd+'" height="'+h+'" fill="#e9dfcc"/><rect x="'+(x-4)+'" y="'+(y-6)+'" width="'+(wd+8)+'" height="7" fill="#d8cbb2"/>'
      +'<rect x="'+(x+wd*.62)+'" y="'+y+'" width="'+(wd*.38)+'" height="'+h+'" fill="#c9bca4"/>';
     for(let wx=x+10;wx<x+wd*.55;wx+=20)for(let wy2=y+12;wy2<258-18;wy2+=26)s+='<rect x="'+wx+'" y="'+wy2+'" width="10" height="14" rx="1" fill="'+(day?'#4d6a78':'#f2c46b')+'"/>';
     s+='<rect x="'+(x+wd*.7)+'" y="'+(262-22)+'" width="12" height="22" fill="#6b5a44"/>'}
   s+='<g fill="#1f4a3a"><rect x="76" y="196" width="5" height="66" fill="#6b5a44"/><path d="M78 196c-14-6-26 0-30 8 10-6 20-6 30-8zm0 0c14-6 26 0 30 8-10-6-20-6-30-8zm0 0c-6-12-2-22 6-26-4 8-6 16-6 26zm0 0c-10-10-20-12-28-8 10 0 18 2 28 8z"/></g>';
-  if(water)s+='<rect x="0" y="'+wy+'" width="400" height="'+(300-wy)+'" fill="url(#wt)"/><path d="M0 '+wy+' q25 -4 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" fill="none" stroke="#bfe3f2" stroke-width="1.5" opacity=".8"/>';
-  if(fog){const o=a.fl==2?.75:.5;s+='<g fill="#dfe8ec" opacity="'+o+'"><rect x="-20" y="170" width="440" height="34" rx="17"/><rect x="-20" y="214" width="440" height="40" rx="20"/><rect x="40" y="140" width="300" height="22" rx="11" opacity=".6"/></g>'}
+  if(wet&&!EN)s+=rain(-170,570,178);   /* in front of the villas, below the text */
+  if(water)s+='<rect x="-600" y="'+wy+'" width="1600" height="'+(300-wy)+'" fill="url(#wt)"/><path d="M-200 '+wy+' q25 -4 50 0'+' t50 0'.repeat(15)+'" fill="none" stroke="#bfe3f2" stroke-width="1.5" opacity=".8"/>';
+  if(fog){const o=a.fl==2?.75:.5;s+='<g fill="#dfe8ec" opacity="'+o+'">'+(EN?'<rect x="-20" y="170" width="440" height="34" rx="17"/><rect x="-20" y="214" width="440" height="40" rx="20"/><rect x="40" y="140" width="300" height="22" rx="11" opacity=".6"/>'
+    :'<rect x="-600" y="178" width="1600" height="32" rx="16"/><rect x="-600" y="218" width="1600" height="38" rx="19"/><rect x="40" y="152" width="300" height="20" rx="10" opacity=".6"/>')+'</g>'}
   $('scene').innerHTML=s;
 }
 
