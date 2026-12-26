@@ -174,7 +174,7 @@ function moves(t, A) {
   return r;
 }
 function accounts(l) {
-  const A = accs().map(a => ({ ...a, now: a.kind === 'credit' ? -a.bal : a.bal, from: a.at, by: 'me' })); if (!A.length) return { A, on: false, money: 0, owed: 0, saved: 0 };
+  const A = accs().map(a => ({ ...a, now: a.kind === 'credit' ? -a.bal : a.bal, from: a.at, by: a.by || 'me' })); if (!A.length) return { A, on: false, money: 0, owed: 0, saved: 0 };
   // By the text's own time: a text that arrives late never replaces a newer balance.
   for (const t of [...l].reverse()) if (t.bal !== undefined && t.card === 'debit') { const a = accOf(t, A); if (a && a.kind === 'spend' && t.ts >= a.from) { a.now = t.bal; a.from = t.ts; a.by = 'bank'; } }
   for (const t of l) for (const [a, n] of moves(t, A)) if (t.ts > a.from) a.now += n;
@@ -292,7 +292,7 @@ function draw() {
   if (tab === 'home') {
     $('safe').textContent = M.on ? nf.format(Math.max(0, Math.floor(M.safeToday))) : '0';
     $('say').textContent = !M.on ? APP ? 'اكتب معاك كام دلوقتي عشان نحسب' : 'سجّل المرتب عشان نحسب' : M.safeToday >= 0 ? 'تقدر تصرف النهارده' : 'خلّصت نصيب النهارده';
-    $('under').innerHTML = !M.on ? APP ? 'ضيف حساباتك من "حساباتي" تحت.' : 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ماتسجلش. سجّله أول ما ينزل.' + (M.acc.on ? ' حاسبينها على أسبوع لحد ما ينزل.' : '') : M.acc.on && !M.sal.length ? `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}حاسبينها على ${days(M.left)}، لحد أول الشهر. أول ما المرتب يتسجل هنحسب على معاده.` : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`;
+    $('under').innerHTML = !M.on ? APP ? M.acc.A.length ? 'فاضل الحساب اللي بتصرف منه. ضيفه من "حساباتي" تحت.' : 'ضيف حساباتك من "حساباتي" تحت.' : 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ماتسجلش. سجّله أول ما ينزل.' + (M.acc.on ? ' حاسبينها على أسبوع لحد ما ينزل.' : '') : M.acc.on && !M.sal.length ? `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}حاسبينها على ${days(M.left)}، لحد أول الشهر. أول ما المرتب يتسجل هنحسب على معاده.` : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`;
     const s = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`, lastSal = M.sal[M.sal.length - 1];
     $('sum').innerHTML = M.acc.on ? s('معاك في اللي بتصرف منه', n0(M.acc.money)) + (M.acc.owed >= 1 ? s('عليك على الكريدت', '− ' + n0(M.acc.owed)) : '') + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + (M.savings >= 1 ? s('الادخار بتاعك', '− ' + n0(M.savings)) : '') + s(`المتاح على ${days(M.left)}`, n0(M.free)) : s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
     accDraw(s);
@@ -341,7 +341,9 @@ function accDraw(s) {
   $('addacc').hidden = !A.length;
   $('accs').innerHTML = A.map(a => `<button class="row w" data-acc="${esc(a.id)}"><span class="ic">${ic(accIc(a))}</span><span class="n">${esc(a.name)}<small>${a.kind === 'spend' ? '' : AK[a.kind] + '، '}${a.by === 'bank' ? 'من رسالة البنك' : 'كتبته'} ${day0(a.from) === day0(now()) ? 'النهارده' : 'يوم ' + dShort.format(a.from)}</small></span><span class="a">${n0(a.kind === 'credit' ? Math.max(0, -a.now) : a.now)}</span></button>`).join('')
     || '<p class="sub" style="font-size:15px">اكتب معاك كام في كل حساب مرة واحدة، والتطبيق يكمّل من رسايل البنك واللي بتسجله.</p><button class="go" data-newacc="spend">ضيف حساب بتصرف منه</button><div class="two"><button class="alt" data-newacc="save">مدخرات</button><button class="alt" data-newacc="credit">كريدت عليك</button></div>';
-  const k = x => A.some(a => a.kind === x);
+  const k = x => A.some(a => a.kind === x), free = A.some(a => a.kind === 'spend' && !a.on), seen = {};
+  if (!free) for (const t of M.l) if (t.bal !== undefined && t.card === 'debit' && !A.some(a => a.kind === 'spend' && a.on === (t.bank || ''))) seen[t.bank || ''] ??= t;
+  $('accs').innerHTML += Object.values(seen).map(t => `<div class="got"><p>رسالة الديبت بتقول إن في ${esc(onName('spend', t.bank || ''))} ${n2(t.bal)} جنيه.</p><button class="go" data-mkbal="${esc(t.id)}">ضيفه في اللي بصرف منه</button></div>`).join('') + (A.length && !on && !Object.keys(seen).length ? '<button class="go" data-newacc="spend">ضيف الحساب اللي بتصرف منه</button>' : '');
   $('accsum').innerHTML = (on ? s('تقدر تصرف منهم', n0(money)) : '') + (k('save') ? s('مدخراتك، بعيد عن الصرف', n0(saved)) : '') + (k('credit') ? s('عليك على الكريدت', n0(owed)) : '');
 }
 
@@ -361,7 +363,7 @@ function chart() {
   geo = { d0, x, y, span, W, t, b };
   const tx = x(M.at), side = tx > 130, nx = side ? tx - 13 : Math.max(62, tx);
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  s.innerHTML = `<path d="M8 ${b}H${W - 8}" stroke="#fff" opacity=".35"/><path d="${step}V${b}Z" fill="#fff" opacity=".14"/><path d="${step}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${T0() ? `<path d="${f}" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="2 6" stroke-linecap="round"/>${dots}` : ''}<path d="M${tx} ${y(M.rest)}V${b}" stroke="#ffc43d" stroke-width="2"/><circle cx="${tx}" cy="${y(M.rest)}" r="8" fill="#ffc43d" stroke="var(--hero)" stroke-width="3"/><text x="${nx}" y="${Math.max(16, y(M.rest) - 17)}" text-anchor="${side ? 'start' : 'middle'}" font-weight="700" stroke="var(--hero)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">باقي ${nf.format(M.rest)}</text><text x="${W - 8}" y="${H - 6}" text-anchor="start">${M.sal.length ? 'المرتب ' : ''}${dShort.format(M.start)}</text><text x="8" y="${H - 6}" text-anchor="end">${dShort.format(M.end)}</text>${tx > 110 && tx < W - 130 ? `<text x="${tx}" y="${H - 6}" text-anchor="middle">النهارده</text>` : ''}<g id="hair"></g>`;
+  s.innerHTML = `<path d="M8 ${b}H${W - 8}" stroke="#fff" opacity=".35"/><path d="${step}V${b}Z" fill="#fff" opacity=".14"/><path d="${step}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${T0() ? `<path d="${f}" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="2 6" stroke-linecap="round"/>${dots}` : ''}<path d="M${tx} ${y(M.rest)}V${b}" stroke="#ffc43d" stroke-width="2"/><circle cx="${tx}" cy="${y(M.rest)}" r="8" fill="#ffc43d" stroke="var(--hero)" stroke-width="3"/>${APP && !T0() ? '' : `<text x="${nx}" y="${Math.max(16, y(M.rest) - 17)}" text-anchor="${side ? 'start' : 'middle'}" font-weight="700" stroke="var(--hero)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">باقي ${nf.format(M.rest)}</text>`}<text x="${W - 8}" y="${H - 6}" text-anchor="start">${M.sal.length ? 'المرتب ' : ''}${dShort.format(M.start)}</text><text x="8" y="${H - 6}" text-anchor="end">${dShort.format(M.end)}</text>${tx > 110 && tx < W - 130 ? `<text x="${tx}" y="${H - 6}" text-anchor="middle">النهارده</text>` : ''}<g id="hair"></g>`;
 }
 const T0 = () => M.on;
 function hover(e) {
@@ -483,7 +485,7 @@ function account(a, kind) {
   N = { old: a || null, kind: a ? a.kind : kind || 'spend', on: a ? a.on : 'CIB', bal: a ? Math.round((a.kind === 'credit' ? Math.max(0, -a.now) : a.now) * 100) / 100 : '' };
   $('sheet').innerHTML = `<div class="head"><h2>${a ? esc(a.name) : 'حساب جديد'}</h2><button data-close>إقفال</button></div>
   <label for="ab" id="abl"></label><input id="ab" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(N.bal)}">
-  <p class="sub" id="abs" style="text-align:center"></p>${a ? '' : '<div class="seg" id="akd" style="grid-template-columns:repeat(3,1fr)"></div>'}<div class="strip" id="aon"></div>
+  <p class="sub" id="abs" style="text-align:center"></p>${a?.kind === 'credit' ? '' : `<div class="seg" id="akd" style="grid-template-columns:repeat(${a ? 2 : 3},1fr)"></div>`}<div class="strip" id="aon"></div>
   <label for="an">الاسم</label><input id="an" maxlength="30" autocomplete="off" value="${esc(a ? a.name : '')}"><button class="go" id="accgo">${a ? 'احفظ' : 'ضيفه'}</button>${a ? '<button class="alt red" id="accrm">شيل الحساب من هنا</button>' : ''}`;
   accParts(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 }
@@ -491,16 +493,16 @@ function accParts() {
   if (!ONS[N.kind].includes(N.on)) N.on = ONS[N.kind][0];
   $('abl').textContent = N.kind === 'credit' ? 'عليك كام للبنك دلوقتي' : N.kind === 'save' ? 'فيه كام دلوقتي' : 'معاك كام دلوقتي'; $('ab').setAttribute('aria-describedby', 'abs');
   $('abs').textContent = N.kind === 'credit' ? 'اللي عليك، مش الحد المتاح في رسالة البنك.' : N.kind === 'save' ? 'مش بيدخل في رقم الصرف اليومي.' : N.on === 'cash' ? 'السحب من البنك بيزوّده، واللي بتسجله كاش بيتخصم منه.' : N.on ? 'لو رسالة الديبت فيها الرصيد، هيتظبط عليها لوحده.' : 'بيتحرك باللي بتسجله عليه بإيدك.';
-  if ($('akd')) $('akd').innerHTML = Object.entries(AK).map(([k, l]) => `<button class="pill" data-akind="${k}" aria-pressed="${N.kind === k}">${l}</button>`).join('');
-  $('aon').innerHTML = N.old ? '' : ONS[N.kind].map(o => `<button class="pill" data-aon="${o}" aria-pressed="${N.on === o}">${o === 'cash' ? 'كاش' : o || 'غيرهم'}</button>`).join('');
+  if ($('akd')) $('akd').innerHTML = Object.entries(AK).filter(([k]) => !N.old || k !== 'credit').map(([k, l]) => `<button class="pill" data-akind="${k}" aria-pressed="${N.kind === k}">${l}</button>`).join('');
+  $('aon').innerHTML = N.old?.kind === 'credit' ? '' : ONS[N.kind].map(o => `<button class="pill" data-aon="${o}" aria-pressed="${N.on === o}">${o === 'cash' ? 'كاش' : o || 'غيرهم'}</button>`).join('');
   $('an').placeholder = onName(N.kind, N.on);
 }
 function saveAcc() {
   const raw = Reader.clean($('ab').value).replace(/,/g, '').trim(), bal = Math.round(parseFloat(raw) * 100) / 100, o = N.old, name = $('an').value.trim() || onName(N.kind, N.on), m = mode();
   if (!/^\d+(\.\d+)?$/.test(raw) && !(o && +raw === N.bal) || bal >= 1e9) { $('ab').focus(); return toast('اكتب الرقم الأول. لو مفيش حاجة اكتب 0.'); }
-  if (!o && N.kind !== 'save' && N.on) { const x = M.acc.A.find(a => a.kind === N.kind && a.on === N.on); if (x) return toast(`"${x.name}" متضاف. دوس عليه وعدّل رصيده.`); }
+  if (N.kind !== 'save' && N.on) { const x = M.acc.A.find(a => a.kind === N.kind && a.on === N.on && a.id !== o?.id); if (x) return toast(`"${x.name}" متضاف. دوس عليه وعدّل رصيده.`); }
   const id = o ? o.id : 'a-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), prev = docs[id];
-  put(id, old => ({ m, made: now(), kind: N.kind, on: N.on, ...(old || {}), name, ...(o && bal === N.bal ? {} : { bal, at: now() }) }));
+  put(id, old => ({ m, made: now(), ...(old || {}), kind: N.kind, on: N.on, name, ...(o && bal === N.bal ? {} : { bal, at: now(), by: 'me' }) }));
   dlg.close(); toast(o ? 'اتظبط.' : `"${name}" اتضاف.`, () => put(id, () => prev || null));
 }
 
@@ -580,6 +582,13 @@ function twin(r) {
     : r.at === 'min' && Math.abs(t.ts - r.ts) < 9e4 || r.kind === 'salary' && day0(t.ts) === day0(r.ts)
     || Reader.key(t.name) === Reader.key(r.name) && (r.at ? day0(t.ts) === day0(r.ts) && (r.at === 'day' || Math.abs(t.ts - r.ts) < 6e5) : Math.abs(t.ts - r.ts) < 7 * DAY)));
 }
+// The balance a pasted debit text carries, and what it can do: open the current account, move it, or nothing when a newer balance is there.
+function balOf(r) {
+  if (!APP || r.bal === undefined || r.at !== 'min' || r.card !== 'debit') return null;
+  const a = accOf(r, M.acc.A.filter(a => a.kind === 'spend')), old = a && a.from > r.ts, had = r.dup && r.dup.bal === r.bal;
+  return { a, old, had, use: !old && !(had && a) };
+}
+const openAcc = t => { const id = 'a-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), m = mode(); put(id, () => ({ m, made: now(), kind: 'spend', on: t.bank || '', name: onName('spend', t.bank || ''), bal: t.bal, at: t.ts, by: 'bank' })); return id; };
 function parseMsg() {
   const v = $('msg').value, at = now(); R = null; if (!v.trim()) { $('got').innerHTML = ''; return; }
   const r = Reader.read(v, at), real = mode() === 'real';
@@ -587,9 +596,9 @@ function parseMsg() {
   if (r.ok) { R = r; r.at = told(v, r, at); }
   if (!r.ok) { const w = WHY[r.why] || WHY.unknown; $('got').innerHTML = `<div class="got"><p class="no">${w[0]}</p><p>${w[1]}</p></div>`; return; }
   const rule = cfg().rules[Reader.key(r.name)]; if (rule && sameSide(rule, r.dir)) r.cat = rule;
-  const dup = R.dup = twin(r);
+  const dup = R.dup = twin(r), B = balOf(r), bank = r.bank ? 'حساب ' + r.bank : 'حسابك الجاري';
   const fx = r.cur !== 'EGP';
-  $('got').innerHTML = `<div class="got"><p class="sub">${KIND[r.kind]}</p><strong>${n2(r.amt)} ${fx ? esc(CUR[r.cur] || r.cur) : 'جنيه'}</strong><p>${r.bank ? r.bank + '، ' : ''}${r.name === catName(r.cat) ? '' : esc(r.name) + '، '}${esc(catName(r.cat))}${r.at || !real ? '، ' + dLong.format(r.ts) : ''}</p>${dup ? `<p class="no" style="font-size:16px">شكلها متسجلة قبل كده، ${dLong.format(dup.ts)}.</p>` : ''}${r.at || !real ? '' : `<label for="day">الرسالة مافيهاش تاريخ. اليوم، لو مش النهارده</label><input id="day" type="date" max="${iso(at)}">`}${fx ? '<label for="fx">اتخصمت بكام جنيه، لو عارف</label><input id="fx" inputmode="decimal" placeholder="ممكن تكتبه بعدين">' : ''}<button class="go" id="take">${dup ? 'سجّلها برضه' : 'سجّلها'}</button></div>`;
+  $('got').innerHTML = `<div class="got"><p class="sub">${KIND[r.kind]}</p><strong>${n2(r.amt)} ${fx ? esc(CUR[r.cur] || r.cur) : 'جنيه'}</strong><p>${r.bank ? r.bank + '، ' : ''}${r.name === catName(r.cat) ? '' : esc(r.name) + '، '}${esc(catName(r.cat))}${r.at || !real ? '، ' + dLong.format(r.ts) : ''}</p>${B ? `<p style="margin-top:8px">الرصيد بعدها ${n2(r.bal)} جنيه. ${B.old ? `رصيد "${esc(B.a.name)}" عندك أحدث من الرسالة دي، فمش هيتغيّر.` : B.had && B.a ? 'ومحسوب عندك.' : ''}</p>` : ''}${dup ? `<p class="no" style="font-size:16px">شكلها متسجلة قبل كده، ${dLong.format(dup.ts)}.</p>` : ''}${r.at || !real ? '' : `<label for="day">الرسالة مافيهاش تاريخ. اليوم، لو مش النهارده</label><input id="day" type="date" max="${iso(at)}">`}${fx ? '<label for="fx">اتخصمت بكام جنيه، لو عارف</label><input id="fx" inputmode="decimal" placeholder="ممكن تكتبه بعدين">' : ''}${B?.use && dup ? `<button class="go" id="balgo">${B.a ? 'حدّث الرصيد بس' : `اعمل ${esc(bank)} بالرصيد ده`}</button><button class="alt" id="take">سجّلها حركة تانية</button>` : B?.use && !B.a ? `<button class="go" id="take" data-open="1">سجّلها، واعمل ${esc(bank)} بالرصيد ده</button><button class="alt" id="take1">سجّلها بس</button>` : `<button class="go" id="take">${dup ? 'سجّلها برضه' : 'سجّلها'}</button>`}</div>`;
 }
 
 /* ---------- events ---------- */
@@ -639,8 +648,13 @@ document.addEventListener('click', e => {
   else if (d.copy) { const v = PHONE[+d.copy][2](); navigator.clipboard.writeText(v).then(() => toast('اتنسخ.'), () => { $('sheet').innerHTML = `<div class="head"><h2>انسخها بإيدك</h2><button data-close>إقفال</button></div><textarea id="cp" dir="ltr" readonly></textarea>`; $('cp').value = v; dlg.showModal(); $('cp').select(); }); }
   else if (b.id === 'link') connect(true);
   else if (d.ex) { $('msg').value = EX[+d.ex][1](); parseMsg(); }
-  else if (b.id === 'take' && R) {
-    const f = $('fx'), dv = $('day')?.value; if (dv && dv !== iso(R.ts)) { const [y, m, d] = dv.split('-').map(Number), x = new Date(R.ts); x.setFullYear(y, m - 1, d); if (x.getTime() > now()) return toast('اليوم ده لسه ماجاش.'); R.ts = x.getTime(); }
+  else if (b.id === 'balgo' && R) {
+    const t = R.dup, id = idOf(t), prev = docs[id], r = { bal: R.bal, card: R.card, ...(R.bank ? { bank: R.bank } : {}), ...(t.src === 'man' ? { ts: R.ts } : {}) }, mk = balOf(R).a ? '' : openAcc(R);
+    put(id, old => ({ ...(old || {}), ...r })); $('msg').value = $('got').innerHTML = ''; R = null; toast(mk ? 'الحساب اتضاف بالرصيد اللي في الرسالة.' : 'الرصيد اتحدّث، والحركة ماتكررتش.', () => { put(id, () => prev || null); if (mk) put(mk, () => null); });
+  }
+  else if (d.mkbal) { const t = M.l.find(t => t.id === d.mkbal); if (t) { const id = openAcc(t); toast('الحساب اتضاف بالرصيد اللي في الرسالة.', () => put(id, () => null)); } }
+  else if ((b.id === 'take' || b.id === 'take1') && R) {
+    const f = $('fx'), dv = $('day')?.value; if (d.open) openAcc(R); if (dv && dv !== iso(R.ts)) { const [y, m, d] = dv.split('-').map(Number), x = new Date(R.ts); x.setFullYear(y, m - 1, d); if (x.getTime() > now()) return toast('اليوم ده لسه ماجاش.'); R.ts = x.getTime(); }
     addTx({ made: now(), at: R.at, ...(R.dup ? { twice: 1 } : {}), ts: R.ts, amt: f ? num(f.value) : R.amt, name: R.name, cat: R.cat, dir: R.dir, pay: 'card', src: 'sms', kind: R.kind, ...(R.card ? { card: R.card } : {}), ...(R.bank ? { bank: R.bank } : {}), ...(R.bal !== undefined && R.at === 'min' ? { bal: R.bal } : {}), ...(f ? { fa: R.amt, fc: R.cur } : {}) }); $('msg').value = ''; $('got').innerHTML = ''; R = null;
   }
 });
