@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-512.png">
 <title>طقس التجمع</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: a calm neighbour who tells you plainly what to expect and what to do
    IDEA: the street outside a New Cairo villa — water rises, fog rolls in
@@ -114,6 +114,7 @@ button{font:inherit;color:inherit}
 .tips svg{display:block;box-sizing:border-box;width:40px;height:40px;padding:9px;border-radius:12px;background:var(--deep);color:var(--ok)}
 .tips li.kw svg{color:var(--warn)}.tips li.kb svg{color:var(--bad)}.tips li.kr svg{color:var(--rain)}
 </style>
+<div class="err" id="err" role="alert"><span data-k="err">تعذّر تحديث البيانات. اتأكد من الإنترنت وجرّب تاني.</span><button id="again" data-k="again">جرّب تاني</button></div>
 <section class="card vd" id="vd" data-s="ok">
   <span class="chip"><i></i><span id="chip" data-k="chk">جارِ الفحص</span></span>
   <p class="say" id="say" data-k="say0">بنجيب القياسات والتوقعات من كل المصادر…</p>
@@ -205,6 +206,7 @@ details.more[open] summary::after{content:"−"}
 .key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
 .foot{color:var(--mute);font-size:13px;margin-top:22px;line-height:1.7}
 .foot a{color:var(--ok)}
+.err button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;margin-top:10px;background:var(--ok);color:#0c2430;cursor:pointer;display:block}
 .err{background:#3a1f27;border:1px solid var(--bad);border-radius:14px;padding:12px;margin-top:12px;display:none}
 </style>
 <style>
@@ -230,7 +232,6 @@ details.more[open] summary::after{content:"−"}
     <p data-k="s5">مطر خفيف: أقل من 2.5 مم في الساعة. مطر غزير: 5 مم أو أكتر في 3 ساعات. خطر سيول: 15 مم أو أكتر في يوم. شبورة: رؤية أقل من كيلو. رياح قوية: هبّات 50 كم/س أو أكتر.</p>
   </div>
 </details>
-<div class="err" id="err" data-k="err">تعذّر تحديث البيانات. اتأكد من الإنترنت ودوس تحديث.</div>
 <p class="foot" data-k="foot">التجمع الخامس، القاهرة الجديدة. القياس الفعلي: تقرير مطار القاهرة كل نص ساعة عن طريق <a href="https://mesonet.agron.iastate.edu">Iowa State</a>، والقمر الصناعي الأوروبي. التوقعات: 9 نماذج عالمية عن طريق <a href="https://open-meteo.com">Open-Meteo</a> (الأوروبي العادي وبالذكاء الاصطناعي، والأمريكي والألماني والبريطاني والفرنسي والكندي والياباني والصيني)، و<a href="https://www.met.no">الأرصاد النرويجية</a>. دي توقعات وليست تحذيرًا رسميًا؛ في الحالات الشديدة تابع بيانات الهيئة العامة للأرصاد الجوية.</p>
 </div>
 
@@ -332,7 +333,7 @@ function readMetar(raw){
   return o.vis===null?null:o;
 }
 function airport(){
-  if(!EX.ob)return null;const age=(Date.now()-Date.parse(EX.ob.t))/6e4;if(!(age>=-10&&age<=90))return null;
+  if(!EX.ob)return null;const age=(Date.now()-Date.parse(EX.ob.t))/6e4;if(!(age>=-10&&age<=(EX.obWait?180:90)))return null;
   const o=readMetar(EX.ob.raw);if(o)o.at=new Date(EX.ob.t).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,16);return o;
 }
 /* What was measured beats what was forecast, for the fog that should be here now. Later fog stays a forecast.
@@ -510,12 +511,18 @@ function scene(w,a,now){
   $('scene').innerHTML=s;
 }
 
+function today(w){            /* data saved yesterday: start it from today */
+  const d=nowKey().slice(0,10),k=w.daily.time.indexOf(d),j=w.hourly.time.findIndex(t=>t.startsWith(d));if(k<=0||j<0)return w;
+  const cut=(o,n)=>Object.fromEntries(Object.entries(o).map(([a,v])=>[a,Array.isArray(v)?v.slice(n):v]));
+  return {...w,daily:cut(w.daily,k),hourly:cut(w.hourly,j)};
+}
 function build(w,aq,ts,mw,ex){
-  W=w;MW=mw||null;EX=ex||{};LAST={w,aq,ts,mw,ex};
+  LAST={w,aq,ts,mw,ex};w=today(w);W=w;MW=mw||null;EX=ex||{};
   const a=assess(w,aq),now=nowSky(w,a),R=rainInfo(w),c=w.current,d=w.daily;
-  $('temp').textContent=Math.round(c.temperature_2m)+'°';
+  const aged=Date.now()-ts>36e5,hi0=Math.max(0,w.hourly.time.indexOf(nowKey()));   /* an old reading: this hour's forecast is closer than what it was then */
+  $('temp').textContent=Math.round(aged?w.hourly.temperature_2m[hi0]:c.temperature_2m)+'°';
   $('cond').textContent=nowText(now);
-  $('feel').innerHTML=T('تحسّها ','Feels like ')+'<span class="num">'+Math.round(c.apparent_temperature)+'°</span>';
+  $('feel').innerHTML=aged?'':T('تحسّها ','Feels like ')+'<span class="num">'+Math.round(c.apparent_temperature)+'°</span>';
   $('hl').hidden=false;$('hl').innerHTML=T('العظمى','High')+' <b class="num">'+Math.round(d.temperature_2m_max[0])+'°</b> · '+T('الصغرى','Low')+' <b class="num">'+Math.round(d.temperature_2m_min[0])+'°</b>';
 
   /* ---------- the plain-language verdict ---------- */
@@ -545,7 +552,8 @@ function build(w,aq,ts,mw,ex){
   if(a.dl)tips.push(['t-mask','w',T('اقفل الشبابيك، والبس كمامة لو عندك حساسية.','Keep windows closed, and wear a mask if you have allergies.')]);
   if(d.temperature_2m_min[0]<=12)tips.push(['t-coat','',T('الجو برد بالليل وبدري الصبح، البس تقيل.','Cold at night and early morning: dress warmly.')]);
   if(!tips.length)tips.push(['t-ok','',T('يوم مناسب للخروج.','A good day to go out.')]);
-  $('vd').dataset.s=state;$('chip').textContent=chip;$('say').textContent=parts.join(' ');$('note').textContent=note;$('note').hidden=!note;$('ob').textContent=measured(w,a,now);$('ob').hidden=false;
+  $('vd').dataset.s=state;$('chip').textContent=chip;$('say').textContent=parts.join(' ');$('note').textContent=note;$('note').hidden=!note;$('ob').textContent=measured(w,a,now);$('ob').hidden=!!(EX.wait||EX.obWait)&&!now.o;
+  if(EX.wait){$('vd').dataset.s='ok';$('chip').textContent=T('جارِ الفحص','Checking');$('say').textContent=T('ده الجو دلوقتي، ولسه بنجيب باقي المصادر عشان نتأكد لو في خطر.','This is the weather now. The other sources are still coming in, to check for danger.');$('note').hidden=true;tips.length=0}
   $('tips').innerHTML=tips.map(x=>'<li class="'+(x[1]?'k'+x[1]:'')+'">'+use(x[0])+'<span>'+esc(x[2])+'</span></li>').join('');
 
   /* ---------- hour by hour ---------- */
@@ -560,7 +568,7 @@ function build(w,aq,ts,mw,ex){
   const rk=[[T('أمطار وسيول','Rain & floods'),a.rl,a.rl===2?T('ممكن الشوارع تغرق ','Streets may flood ')+times(a.rain):a.rl?T('مية هتتجمع في الشوارع ','Water will pool on streets ')+times(a.rain):big?T('مطر خفيف، مش هيعمل مشاكل','Light rain, no trouble expected'):T('مفيش مطر يقلق','No worrying rain')],
     [T('شبورة','Fog'),a.fl,a.fog.light?T('خفيفة ','Light, ')+times(a.fog):a.fl?T('الرؤية هتقل ','Low visibility ')+times(a.fog):T('الرؤية كويسة','Good visibility')],
     [T('رياح','Wind'),a.gl,a.gl?T('رياح ','Wind ')+times(a.wind):!a.wind.of?T('مش متاح دلوقتي','Not available now'):T('هوا عادي','Normal breeze')],
-    [T('أتربة','Dust'),a.dl,a.dl?T('أتربة ','Dust ')+times(a.dust):T('الجو نضيف','Clean air')]];
+    [T('أتربة','Dust'),a.dl,a.dl?T('أتربة ','Dust ')+times(a.dust):!a.dust.of?T('مش متاح دلوقتي','Not available now'):T('الجو نضيف','Clean air')]];
   $('rk').innerHTML=rk.map(x=>'<div class="card r" data-l="'+x[1]+'"><span class="n">'+esc(x[0])+'</span><span class="lv"><i></i>'+L[x[1]]+'</span><span class="x">'+esc(x[2])+'</span></div>').join('');
 
   /* ---------- air quality ---------- */
@@ -644,13 +652,13 @@ const SE={aqh:'Air quality',aq0:'Loading…',pnh:'Danger alerts on this phone',t
  s1:'What each source says about rain (48 hours)',s2:'The more the sources agree, the more reliable the forecast.',s3:'Rain amount and visibility, hour by hour',
  key:'<span><i style="background:#5bb8f0"></i>Rain, average of sources (mm/hour)</span><span><i style="background:#cfdde3;height:3px"></i>Visibility (km)</span><span><i style="background:var(--warn);opacity:.35"></i>Fog</span>',
  s4:'How we rate the risk',s5:'Light rain: under 2.5 mm per hour. Heavy rain: 5 mm or more in 3 hours. Flood risk: 15 mm or more in a day. Fog: visibility under 1 km. Strong wind: gusts of 50 km/h or more.',
- err:'Could not update the data. Check your connection and tap refresh.',
+ err:'Could not update the data. Check your connection and try again.',again:'Try again',
  foot:'Fifth Settlement, New Cairo. Measured: Cairo airport reports every half hour via <a href="https://mesonet.agron.iastate.edu">Iowa State</a>, and the European satellite. Forecasts: 9 global models via <a href="https://open-meteo.com">Open-Meteo</a> (European, European AI, American, German, British, French, Canadian, Japanese and Chinese), and <a href="https://www.met.no">MET Norway</a>. These are forecasts, not official warnings; in severe weather follow the Egyptian Meteorological Authority.'};
 function applyLang(){const r=document.documentElement;r.lang=EN?'en':'ar';r.dir=EN?'ltr':'rtl';
   for(const el of document.querySelectorAll('[data-k]')){if(el.dataset.ar===undefined)el.dataset.ar=el.innerHTML;el.innerHTML=EN?SE[el.dataset.k]:el.dataset.ar}
   $('lang').textContent=EN?'ع':'EN';$('lang').setAttribute('aria-label',EN?'العربية':'English');$('ref').setAttribute('aria-label',T('تحديث','Refresh'));document.title=T('طقس التجمع','New Cairo Weather')}
 applyLang();
-$('lang').addEventListener('click',()=>{EN=!EN;try{localStorage.setItem('nc-lang',EN?'en':'ar')}catch(e){}applyLang();if(LAST)build(LAST.w,LAST.aq,LAST.ts,LAST.mw,LAST.ex);pushUI()});
+$('lang').addEventListener('click',()=>{EN=!EN;try{localStorage.setItem('nc-lang',EN?'en':'ar')}catch(e){}applyLang();if(LAST)build(LAST.w,LAST.aq,LAST.ts,LAST.mw,LAST.ex);if(!LAST&&FAILED)noData();pushUI()});
 const VAPID='BBNMQ7XpZNkUKx8NjhzefUdE9TW-ozmDJVKv7R6bGcclLnVywx57NdwsW_jKyMdZ_2Bu7M9fYdLjjQcCgopR8Qk';
 const b64u=s=>{const r=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
 const MAILBOX='https://script.google.com/macros/s/AKfycbyzaqxyjzjSYeBlROSHkxIjYtteeTlGDszYxH5PS8dqtG4ILQcy0uEi_btbz951ZJHo/exec';
@@ -695,26 +703,50 @@ pushUI();
 const ro=new ResizeObserver(chart);ro.observe($('ch'));
 document.querySelector('details.more').addEventListener('toggle',chart);
 
-async function load(){
-  $('ref').classList.add('spin');$('err').style.display='none';
-  try{
-    const J=u=>{const c=new AbortController(),q=setTimeout(()=>c.abort(),15000);return fetch(u,{signal:c.signal}).then(r=>r.ok?r.json():null).catch(()=>null).finally(()=>clearTimeout(q))};
-    const [w0,aq,mw,no,ob,sat]=await Promise.all([F,A,MU,NO,OB,SAT()].map(J)),ex={};
-    if(no)try{ex.fog={};for(const x of no.properties.timeseries){const f=x.data.instant.details.fog_area_fraction;if(f!=null)ex.fog[new Date(x.time).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,13)+':00']=f}}catch(e){}
-    if(ob&&ob.last_ob)ex.ob={raw:ob.last_ob.raw,t:ob.last_ob.utc_valid};else if(LAST&&LAST.ex)ex.ob=LAST.ex.ob;
-    try{const h=sat.hourly;h.time.forEach((t,k)=>{const v=h.shortwave_radiation[k],m=h.terrestrial_radiation[k];if(v!=null&&m>=250)ex.sat={t,k:v/m}})}catch(e){}
-    const good=w0&&w0.hourly&&w0.current,w=good?w0:!LAST||Date.now()-LAST.ts>36e5?no&&fromNorway(no):null;
-    if(!w){if(LAST)LAST.ex=ex;throw 0}
-    const ts=Date.now(),m2=mw&&mw.hourly?mw:null;build(w,aq,ts,m2,ex);
-    try{localStorage.setItem('nc-wx4',JSON.stringify({w,aq,ts,mw:m2,ex}))}catch(e){}
-  }catch(e){$('err').style.display='block';
-    if(LAST)build(LAST.w,LAST.aq,LAST.ts,LAST.mw,LAST.ex);
-    else{$('upd').textContent=T('مفيش تحديث','Not updated');$('chip').textContent=T('مفيش بيانات','No data');$('say').textContent=T('مقدرناش نجيب التوقعات دلوقتي، فمش عارفين الجو هيبقى إيه. جرّب تاني بعد شوية.','We could not get the forecast, so we cannot say what is coming. Try again in a little while.');$('vd').dataset.s='warn'}}
-  $('ref').classList.remove('spin');
+/* ---------- loading. Nothing waits for anything else: the page draws with the first good forecast and is redrawn as the rest come in ---------- */
+let SEQ=0,FAILED=false,BEGAN=0;
+const SOURCES=()=>({F:[F,12],MU:[MU,12],A:[A,8],NO:[NO,8],OB:[OB,8],SAT:[SAT(),8]});   /* address, and how many seconds it gets */
+function get(u,sec){            /* the answer, or null if it fails or is too slow. Never throws, never hangs. */
+  const c=window.AbortController?new AbortController():null;
+  return Promise.race([Promise.resolve().then(()=>fetch(u,c?{signal:c.signal}:undefined)).then(r=>r.ok?r.json():null).catch(()=>null),
+    new Promise(r=>setTimeout(()=>{r(null);if(c)c.abort()},sec*1000))]);
 }
-try{const c=JSON.parse(localStorage.getItem('nc-wx4')||'null');if(c&&c.w&&c.w.hourly.time.includes(nowKey())&&Date.now()-c.ts<12*36e5)build(c.w,c.aq,c.ts,c.mw,c.ex)}catch(e){}
-$('ref').addEventListener('click',load);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+function noData(){
+  $('upd').textContent=T('مفيش تحديث','Not updated');$('chip').textContent=T('مفيش بيانات','No data');$('vd').dataset.s='warn';
+  $('say').textContent=T('مقدرناش نجيب التوقعات دلوقتي، فمش عارفين الجو هيبقى إيه.','We could not get the forecast, so we cannot say what is coming.');airQ(null);
+}
+function extras(G,was){         /* what was measured, and MET Norway. What has not come yet keeps its last value. */
+  const ex={fog:was.fog,ob:was.ob,sat:was.sat};
+  try{if(G.NO){const f={};for(const x of G.NO.properties.timeseries){const v=x.data.instant.details.fog_area_fraction;if(v!=null)f[new Date(x.time).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,13)+':00']=v}ex.fog=f}}catch(e){}
+  try{if(G.OB&&G.OB.last_ob.raw)ex.ob={raw:G.OB.last_ob.raw,t:G.OB.last_ob.utc_valid}}catch(e){}
+  try{if(G.SAT){const h=G.SAT.hourly;h.time.forEach((t,k)=>{const v=h.shortwave_radiation[k],m=h.terrestrial_radiation[k];if(v!=null&&m>=250)ex.sat={t,k:v/m}})}}catch(e){}
+  return ex;
+}
+function load(){
+  const me=++SEQ,G={},old=LAST,S=SOURCES(),t0=BEGAN=Date.now();let left=Object.keys(S).length,tick=0,kept=0;
+  const age=old?t0-old.ts:1/0;$('ref').classList.add('spin');
+  const draw=()=>{
+    tick=0;if(me!==SEQ)return;const end=!left;let bad=false;
+    try{
+      const ok=!!(G.F&&G.F.hourly&&G.F.current&&G.F.daily);let w=ok?G.F:null,ts=t0;
+      if(!w&&G.NO&&(!old||(age>36e5&&'F' in G)))try{w=fromNorway(G.NO)}catch(e){}
+      bad=end&&!w;if(!w&&old){w=old.w;ts=old.ts}
+      if(w){
+        const mu=G.MU&&G.MU.hourly?G.MU:null,mw=mu||(old&&(age<3*36e5||w===old.w)&&old.mw)||null,ex=extras(G,old&&old.ex||{});
+        const show={...ex,wait:!mw&&!('MU' in G),obWait:!('OB' in G)};
+        build(w,G.A&&G.A.hourly?G.A:old?old.aq:null,ts,mw,show);LAST.ex=ex;FAILED=false;
+        if(ts===t0&&(end||!kept)){kept=1;try{localStorage.setItem('nc-wx4',JSON.stringify(LAST))}catch(e){}}
+      }else if(end){FAILED=true;noData()}
+    }catch(e){bad=true;if(end&&!LAST){FAILED=true;noData()}}
+    if(end){$('err').style.display=bad?'block':'none';$('ref').classList.remove('spin')}
+  };
+  for(const k in S)get(S[k][0],S[k][1]).then(v=>{G[k]=v;left--;if(me!==SEQ)return;if(!left){clearTimeout(tick);draw()}else if(!tick)tick=setTimeout(draw,60)});
+}
+/* the last good reading shows at once, with its time */
+for(const k of ['nc-wx4','nc-wx3'])if(!LAST)try{const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&c.w&&c.w.hourly.time.includes(nowKey())&&Date.now()-c.ts<24*36e5)build(c.w,c.aq,c.ts,c.mw,{...c.ex,obWait:true})}catch(e){LAST=null}
+$('ref').addEventListener('click',load);$('again').addEventListener('click',load);
+window.addEventListener('online',load);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-BEGAN>4000)load()});
 setInterval(load,15*60*1000);
 load();
 }
