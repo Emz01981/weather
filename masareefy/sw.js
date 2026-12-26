@@ -1,5 +1,5 @@
 /* Keeps the app's own files so it opens with no network. It never sees or keeps any numbers. */
-const V = 'masareefy-598a862f36', FILES = ['./', 'app.js', 'parser.js', 'door.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'font-ar.woff2', 'font-la.woff2'];
+const V = 'masareefy-18f514e385', FILES = ['./', 'app.js', 'parser.js', 'door.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'font-ar.woff2', 'font-la.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('masareefy-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

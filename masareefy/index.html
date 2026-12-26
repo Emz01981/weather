@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net/npm/@fawazahmed0/ https://latest.currency-api.pages.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>مصاريفي</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -53,6 +53,7 @@ section{padding-block:26px 4px}
 .sum div span:first-child{color:var(--soft)}.sum div>span:last-child{flex:none}
 .sum div:last-child{border:0;font-weight:700}
 .sum div:last-child span:first-child{color:inherit}
+.sum div.k1{font-weight:700}.sum div.k1 span:first-child{color:inherit}.sum div.k0{font-weight:400}.sum div.k0 span:first-child{color:var(--soft)}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .head button{color:var(--blue);min-height:44px;font-weight:500;flex:none}
 .bar{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:9px 0;min-height:56px}
@@ -65,6 +66,7 @@ section{padding-block:26px 4px}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;padding:8px 0;min-height:60px;border-bottom:1px solid var(--line)}
 .row span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row small,.sub{color:var(--soft);font-size:13.5px;display:block}
+.row .a small{font-weight:400}
 .row .a{text-align:end;font-weight:500;white-space:nowrap}
 .plus{color:var(--ok)}.out{color:var(--red)}
 .day{font-size:14px;color:var(--soft);padding:18px 0 4px;display:flex;justify-content:space-between}
@@ -142,7 +144,8 @@ body.away::after{content:"";position:fixed;inset:0;z-index:99;background:var(--h
    <section><div class="head"><h2>خد بالك</h2><button id="moretips">كل النصايح</button></div><div id="tip1"></div></section>
    </div><div>
    <section><h2 id="cath">الفلوس راحت فين</h2><p class="key" id="ckey"><b></b>كنت صارف كام في نفس اليوم الشهر اللي فات</p><div id="cats"></div></section>
-   <section><div class="head"><h2>لسه هيتدفع</h2><span style="display:flex;gap:20px"><button id="addlater">ضيف</button><button id="addcom">تعديل</button></span></div><div id="coms"></div></section></div>
+   <section><div class="head"><h2>لسه هيتدفع</h2><span style="display:flex;gap:20px"><button id="addlater">ضيف</button><button id="addcom">تعديل</button></span></div><div id="coms"></div></section>
+  <section id="instsec" hidden><div class="head"><h2>أقساط على الكريدت</h2><button id="addinst">ضيف</button></div><div id="insts"></div></section></div>
   </div>
   <section id="cardsec" hidden><h2>صرفت بكل كارت كام</h2><p class="sub" id="cardsay"></p><div id="cards"></div></section>
   <section id="fxsec" hidden><div class="head"><h2 id="fxh">بالدولار</h2><button data-chipgo="fx">كلها</button></div><div class="sum" id="fxsum"></div><p class="sub" id="fxsay"></p><div id="fxl"></div></section>
