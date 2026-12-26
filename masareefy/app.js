@@ -336,6 +336,8 @@ function subs(c, l, from, today) {
   for (const x of L) x.v = lineAmt(x, x.due);
   return L.sort((a, b) => a.due - b.due);
 }
+// A monthly item may have a last month; after it, it stops by itself and only waits to be brought back.
+const ym = t => iso(t).slice(0, 7), ended = (c, due) => !!c.last && ym(due) > c.last, lastSay = c => `${c.maybe ? 'غالبًا ' : ''}آخر شهر ${monthY.format(dayOf(c.last + '-01'))}`;
 const near = (a, b) => Math.abs(a - b) <= Math.max(20, b * .05);
 const samePlace = (a, b) => { const x = Reader.key(a), y = Reader.key(b); return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
 function model() {
@@ -358,7 +360,7 @@ function model() {
   for (const o of once) if (!o.hit) {
     // The bank's own message clears it: same kind or same place and about the same amount, or an unsorted movement of exactly that amount.
     o.hit = asc.find(t => !t.cid && !used.has(t.id) && !o.no.includes(t.id) && t.ts >= day0(o.made) && (near(t.amt, o.amt) && (t.cat === o.cat && t.cat !== 'other' || samePlace(t.name, o.name)) || t.cat === 'other' && Math.abs(t.amt - o.amt) < 1)
-      && !CM.some(c => c.cat === t.cat && near(t.amt, c.amt) && Math.abs(t.amt - c.amt) <= Math.abs(t.amt - o.amt)));
+      && !CM.some(c => !ended(c, today) && c.cat === t.cat && near(t.amt, c.amt) && Math.abs(t.amt - c.amt) <= Math.abs(t.amt - o.amt)));
     if (o.hit) { used.add(o.hit.id); o.auto = true; }
   }
   for (const o of once) { Object.assign(o, part(o, { sal, start, end })); o.paid = !!o.hit; o.now = o.paid && o.hit.ts >= start; }
@@ -366,7 +368,7 @@ function model() {
   // With a latest payday, each monthly commitment belongs to one salary: the one that opens the month it falls in. What was due before the person's first day here was settled before it.
   const day1 = day0(seen), open1 = pd ? plus(nextDay(pd, sal.length ? start : seen), -6) : 0;
   const free1 = t => !used.has(t.id) && !t.plan && t.dir === 'out';
-  const coms = CM.filter(c => !c.lines || c.L.length).map(c => {
+  const CA = CM.filter(c => !c.lines || c.L.length).map(c => {
     if (c.lines) {
       const onCard = c.from === 'credit', lim = !pd || sal.length ? end : open1;
       return { ...c, onCard, amt: c.L.filter(x => x.n === 1).reduce((s, x) => s + x.v, 0), share: onCard ? 0 : c.L.filter(x => x.due < lim).reduce((s, x) => s + x.v, 0), later: false, paid: false, due: c.L[0].due };
@@ -377,19 +379,22 @@ function model() {
       if (!c.day) { since = plus(today, -25); due = plus(end, -1); }
       else if (onCard || !pd) { const o = nextDay(c.day, plus(monthsOn(today, -1), 1)); due = diff(o, today) <= 10 && o >= day1 ? o : nextDay(c.day, plus(today, 1)); since = plus(due, -6); }
       else { due = nextDay(c.day, sal.length ? open1 : day1); later = !sal.length && due >= open1; if (due < day1) { due = nextDay(c.day, plus(due, 1)); later = true; } since = plus(due, -6); }
+      if (ended(c, due)) return { ...c, onCard, over: true, share: 0, due };
       const X = l.filter(t => free1(t) && t.ts >= since), ok = X.filter(t => !t.cid && claims(c, t)), hit = X.find(t => t.cid === c.id) || ok.find(t => samePlace(t.name, c.name)) || ok[0]; if (hit) used.add(hit.id);
       return { ...c, onCard, share: onCard || later ? 0 : c.amt, later: !onCard && later, paid: !!hit, hit, due };
     }
     if (pd) {
       let due = nextDay(c.day, sal.length ? open1 : day1), later = !sal.length && due >= open1; if (due < day1) { due = nextDay(c.day, plus(due, 1)); later = true; }
+      if (ended(c, due)) return { ...c, over: true, share: 0, due };
       const hit = l.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && t.ts >= plus(due, -6) && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
       return { ...c, share: later ? 0 : c.amt, later, paid: !!hit, due };
     }
-    const hit = cur.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
     const d = new Date(start), lim = x => new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); let due = new Date(d.getFullYear(), d.getMonth(), 1); due.setDate(Math.min(c.day, lim(due)));
     if (due.getTime() < start) { due = new Date(d.getFullYear(), d.getMonth() + 1, 1); due.setDate(Math.min(c.day, lim(due))); }
+    if (ended(c, due.getTime())) return { ...c, over: true, share: 0, due: due.getTime() };
+    const hit = cur.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
     return { ...c, share: c.amt, paid: !!hit, due: due.getTime() };
-  }).concat(once, acc.A.filter(a => a.dueNow >= 1).map(a => ({ card: a, id: a.id, name: a.name, cat: 'card', amt: a.dueNow, share: a.later ? 0 : a.dueNow, later: a.later, due: a.payday, paid: false })),
+  }), over = CA.filter(c => c.over), coms = CA.filter(c => !c.over).concat(once, acc.A.filter(a => a.dueNow >= 1).map(a => ({ card: a, id: a.id, name: a.name, cat: 'card', amt: a.dueNow, share: a.later ? 0 : a.dueNow, later: a.later, due: a.payday, paid: false })),
     PL.filter(p => !p.look && !acc.A.some(a => a.kind === 'credit' && a.on === p.on)).flatMap(p => p.next.filter(x => x.due < end).map(x => ({ inst: p, id: p.id, name: p.name, cat: p.cat, amt: x.amt, share: x.amt, due: x.due, paid: false })))).sort((a, b) => a.due - b.due);
   // With real balances, money kept from earlier salaries is still in the accounts, so it is set aside too. What went into savings this month counts toward the goal.
   if (acc.on) for (const c of coms) if (c.once && !c.paid) { c.share += c.saved; c.saved = 0; }
@@ -400,7 +405,7 @@ function model() {
   const own = acc.on ? cur.filter(t => t.card !== 'credit' && accOf(t, acc.A)?.kind !== 'credit') : cur, O = tally(own);
   const spentToday = Math.max(0, O.spent - tally(own.filter(t => t.ts < today)).spent - own.filter(t => used.has(t.id) && t.ts >= today).reduce((s, t) => s + t.amt, 0));
   const perDay = (free + spentToday) / left, safeToday = perDay - spentToday;
-  return { l, cur, T, start, end, late, at, left, today, sal, past: tally(past), pastL: past, coms, once, kept, held, rest, free, savings, acc, own, O, on: T.inn > 0 || acc.on, spentToday, perDay, safeToday, C, last: pd && !late ? plus(end, -1) : end };
+  return { l, over, cur, T, start, end, late, at, left, today, sal, past: tally(past), pastL: past, coms, once, kept, held, rest, free, savings, acc, own, O, on: T.inn > 0 || acc.on, spentToday, perDay, safeToday, C, last: pd && !late ? plus(end, -1) : end };
 }
 
 /* ---------- tips from the pattern ---------- */
@@ -448,11 +453,12 @@ const tipH = t => `<div class="tip${t.warn ? ' warn' : ''}"><span class="ic">${i
 // The bank's own text for the same purchase in pounds, when it sends one after the dollar text.
 const laterText = t => M.l.find(x => !x.fc && x.dir === 'out' && x.kind === 'buy' && x.bank === t.bank && x.card === t.card && samePlace(x.name, t.name) && x.ts >= t.ts && x.ts - t.ts < 10 * DAY && Math.abs(x.amt - t.amt) < t.amt * .12 && !(docs[idOf(t)]?.nope || []).includes(x.id));
 const setAside = o => !M.sal.length ? 'هنحسب نصيبه أول ما تسجّل المرتب' : `شايلين له ${n0(o.share + o.saved)} لحد دلوقتي`;
+const overRow = c => `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-com="${esc(c.id)}">${esc(c.name)}<small>خلصت، ${lastSay(c)}. مش بنشيل لها فلوس.</small></button><button class="pill" data-goon="${esc(c.id)}">رجّعها</button></div>`;
 const comRow = c => c.card ? `<div class="row w"><span class="ic">${ic('card')}</span><button class="n" data-acc="${esc(c.id)}">دفعة ${esc(c.name)}<small>${!c.miss ? c.card.with !== 'day' ? c.later ? `${n0(c.amt)} جنيه${c.card.rough ? ' مبدئي' : ''}، هتتخصم من المرتب الجاي${c.card.again ? '. عدّلها لو الكشف اتغيّر' : ''}` : `${n0(c.amt)} جنيه${c.card.rough ? ' مبدئي' : ''}، من المرتب اللي نزل` : `${c.due < day0(now()) ? 'كان معادها ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.later ? '، من المرتب الجاي' : ''}` : 'ناقص تكتب هتدفع كام'}</small></button>${c.miss ? `<button class="pill" data-acc="${esc(c.id)}">اكتبها</button>` : c.later || c.card.rough ? `<button class="pill" data-acc="${esc(c.id)}">تعديل</button>` : `<button class="pill" data-paycard="${esc(c.id)}">اتدفعت</button>`}</div>` : c.inst ? `<button class="row w" data-inst="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${dShort.format(c.due)}، قسط على الكريدت</small></span><span class="a">${n0(c.amt)}</span></button>` : c.once ? `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-once="${esc(c.id)}">${esc(c.name)}<small>${c.due < day0(now()) ? 'كان معاده ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.n > 1 ? '<br>' + setAside(c) : ''}</small></button><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`
   : c.lines ? `<button class="row w" data-com="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.due < day0(now()) ? 'كان معاده ' : 'الجاي '}${dShort.format(c.due)}: ${esc(c.L.filter(x => x.due === c.due).map(x => x.name).join(' و'))}${c.onCard ? `. على كريدت ${esc(c.bank)}، مش بينقص رقم اليوم` : ''}</small></span><span class="a">${n0(c.amt)}<small>كل شهر</small></span></button>`
   : c.onCard ? `<button class="row w" data-com="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.cur && c.amt ? `≈ ${n0(c.amt)} جنيه، ` : ''}${c.day ? `${dShort.format(c.due)}، ` : ''}على كريدت ${esc(c.bank)}، مش بينقص رقم اليوم${c.day ? '' : '. يومه هيتحدد من أول رسالة'}</small></span><span class="a">${c.cur ? esc(money(c.fa, c.cur)) : n0(c.amt)}</span></button>`
   : c.cur ? `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-com="${esc(c.id)}">${esc(c.name)}<small>${esc(money(c.fa, c.cur))} كل شهر${c.amt ? `، ≈ ${n0(c.amt)} جنيه` : ''}${c.later ? '، من المرتب الجاي' : c.day ? '، ' + dShort.format(c.due) : ''}</small></button><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`
-  : `<div class="row${APP ? ' w' : ''}"><span class="ic">${ic(c.cat)}</span>${APP ? `<button class="n" data-com="${esc(c.id)}">` : '<span class="n">'}${esc(c.name)}<small>${c.later ? `${n0(c.amt)} جنيه كل شهر، من المرتب الجاي` : `${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر`}</small>${APP ? '</button>' : '</span>'}<button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
+  : `<div class="row${APP ? ' w' : ''}"><span class="ic">${ic(c.cat)}</span>${APP ? `<button class="n" data-com="${esc(c.id)}">` : '<span class="n">'}${esc(c.name)}<small>${c.later ? `${n0(c.amt)} جنيه كل شهر، من المرتب الجاي` : `${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر`}${c.last ? `. ${lastSay(c)}` : ''}</small>${APP ? '</button>' : '</span>'}<button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
 function draw() {
   fresh(); M = model(); const real = mode() === 'real', { T } = M, empty = !M.cur.length && !M.l.length;
   $('tag').hidden = real;
@@ -498,7 +504,7 @@ function draw() {
     $('tip1').innerHTML = tips(M).slice(0, 2).map(tipH).join('') || '<p class="none">النصايح بتظهر بعد أول كام حركة.</p>';
     const open = M.coms.filter(c => !c.paid), took = M.once.filter(o => o.now && o.auto);
     const nor = APP && rateBad && open.find(c => c.cur && !c.amt);
-    $('coms').innerHTML = (nor ? `<button class="alt" data-setrate="${esc(nor.cur)}">اكتب سعر ال${esc(CUR[nor.cur] || nor.cur)} عشان نحسب "${esc(nor.name)}"</button>` : '') + M.acc.A.filter(a => a.miss).map(a => comRow({ card: a, id: a.id, name: a.name, miss: 1 })).join('') + open.map(comRow).join('') + took.map(o => `<div class="row w"><span class="ic">${ic(o.cat)}</span><span class="n">${esc(o.name)}<small>اتدفع، من حركة "${esc(o.hit.name)}" يوم ${dShort.format(o.hit.ts)}</small></span><button class="pill" data-not="${esc(o.id)}">مش هي</button></div>`).join('')
+    $('coms').innerHTML = (nor ? `<button class="alt" data-setrate="${esc(nor.cur)}">اكتب سعر ال${esc(CUR[nor.cur] || nor.cur)} عشان نحسب "${esc(nor.name)}"</button>` : '') + M.acc.A.filter(a => a.miss).map(a => comRow({ card: a, id: a.id, name: a.name, miss: 1 })).join('') + open.map(comRow).join('') + M.over.filter(c => ym(plus(dayOf(c.last + '-01'), 45)) >= ym(now())).map(overRow).join('') + took.map(o => `<div class="row w"><span class="ic">${ic(o.cat)}</span><span class="n">${esc(o.name)}<small>اتدفع، من حركة "${esc(o.hit.name)}" يوم ${dShort.format(o.hit.ts)}</small></span><button class="pill" data-not="${esc(o.id)}">مش هي</button></div>`).join('')
       || `<p class="none">${M.coms.length ? 'كل اللي عليك اتدفع.' : 'أي حاجة هتدفعها بعدين أو كل شهر، ضيفها هنا وهنشيل فلوسها من الأول.'}</p>`;
     $('last').innerHTML = M.l.slice(0, 5).map(row).join('') || '<p class="none">مفيش حركات لسه. دوس على + وسجّل أول واحدة.</p>';
     const cr = APP && (PL.length || M.acc.A.some(a => a.kind === 'credit') || M.l.some(t => t.card === 'credit')); $('instsec').hidden = !cr;
@@ -615,13 +621,14 @@ let L = null;
 const times = n => n === 2 ? 'مرتين' : n <= 10 ? `${n} مرات` : `${n} مرة`;
 const dayOf = v => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 function plan(o, pre) {
-  const c = pre?.com; L = { old: o || null, kind: 'once', cat: '', cur: 'EGP', from: '', ...(o ? { cat: o.cat } : c ? { kind: 'month', cat: c.cat, cur: c.cur || 'EGP', from: c.card ? c.card + '|' + (c.bank || '') : '', com: c, amt: c.cur ? c.fa : c.amt, name: c.name } : pre || {}) };
+  const c = pre?.com; L = { old: o || null, kind: 'once', cat: '', cur: 'EGP', from: '', ...(o ? { cat: o.cat } : c ? { kind: 'month', cat: c.cat, maybe: !!c.maybe, cur: c.cur || 'EGP', from: c.card ? c.card + '|' + (c.bank || '') : '', com: c, amt: c.cur ? c.fa : c.amt, name: c.name } : pre || {}) };
   $('sheet').innerHTML = `<div class="head"><h2>${o ? 'تعديل مصروف جاي' : c ? 'تعديل التزام شهري' : 'مصروف جاي'}</h2><button data-close>إقفال</button></div>
   <label for="pa" id="pal">المبلغ بالجنيه</label><input id="pa" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(o ? o.amt : L.amt || '')}">
   <div class="seg" id="pcur" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"></div><div class="seg" id="pk"></div>
   <div class="two"><div><label for="pn">الاسم</label><input id="pn" maxlength="40" autocomplete="off" placeholder="مثلًا: كورس" value="${esc(o ? o.name : L.name || '')}"></div>
   <div id="pdw"><label for="pd">معاد الدفع</label><input id="pd" type="date" ${o ? '' : `min="${iso(now())}"`} value="${o ? iso(o.due) : ''}"></div><div id="pmw"><label for="pm">يوم كام في الشهر</label><input id="pm" inputmode="numeric" placeholder="1 لـ 31" value="${c?.day || ''}"></div></div>
   <div id="pfw"><p style="margin:14px 0 0" class="sub">بيتدفع منين</p><div class="strip" id="pfrom" style="padding-block:8px"></div></div>
+  <div id="plw"><label for="pl">آخر شهر، لو ليه نهاية</label><input id="pl" type="month" value="${c?.last || ''}"><div class="seg" id="pmay" style="grid-template-columns:1fr 1fr;margin-top:8px"></div></div>
   <p class="sub" id="how" aria-live="polite" style="margin-top:14px;font-size:15px"></p>
   <p style="margin:14px 0 8px" class="sub">هيروح في إيه</p><div class="grid" id="grid"></div>
   <button class="go" id="plango">${o || c ? 'احفظ التعديل' : 'ضيفه'}</button>${c ? `<button class="alt red" data-rmc="${esc(c.id)}" data-shut="1">امسحه</button>` : ''}${o ? '<div class="two"><button class="alt" data-paid="card">اتدفع بالكارت</button><button class="alt" data-paid="cash">اتدفع كاش</button></div><button class="alt red" id="planrm">امسحه</button>' : ''}`;
@@ -629,7 +636,7 @@ function plan(o, pre) {
 }
 function planParts() {
   const mon = APP && L.kind === 'month', opts = [['', 'من حسابي'], ...M.acc.A.filter(a => a.kind === 'credit').map(a => ['credit|' + a.on, a.name])]; if (L.from && !opts.some(o => o[0] === L.from)) opts.push([L.from, L.from.split('|').map(x => CARD[x] || x).join(' ')]);
-  $('pcur').hidden = !mon; $('pfw').hidden = !mon || opts.length < 2; $('pal').textContent = mon && L.cur !== 'EGP' ? 'المبلغ بال' + CUR[L.cur] : 'المبلغ بالجنيه'; $('pm').placeholder = mon && L.from.startsWith('credit') ? 'لو مش عارفه سيبه' : '1 لـ 31';
+  $('pcur').hidden = !mon; $('pfw').hidden = !mon || opts.length < 2; $('plw').hidden = !mon; $('pmay').hidden = !$('pl').value; $('pmay').innerHTML = [[0, 'أكيد'], [1, 'غالبًا']].map(([k, l]) => `<button class="pill" data-pmay="${k}" aria-pressed="${+!!L.maybe === k}">${l}</button>`).join(''); $('pal').textContent = mon && L.cur !== 'EGP' ? 'المبلغ بال' + CUR[L.cur] : 'المبلغ بالجنيه'; $('pm').placeholder = mon && L.from.startsWith('credit') ? 'لو مش عارفه سيبه' : '1 لـ 31';
   $('pcur').innerHTML = [['EGP', 'جنيه'], ['USD', 'دولار'], ['EUR', 'يورو']].map(([k, l]) => `<button class="pill" data-pcur="${k}" aria-pressed="${L.cur === k}">${l}</button>`).join('');
   $('pfrom').innerHTML = opts.map(([k, l]) => `<button class="pill" data-pfrom="${esc(k)}" aria-pressed="${L.from === k}">${esc(l)}</button>`).join('');
   $('pk').hidden = !!L.old || !!L.com; $('pk').innerHTML = [['once', 'مرة واحدة'], ['month', 'كل شهر']].map(([k, l]) => `<button class="pill" data-kind="${k}" aria-pressed="${L.kind === k}">${l}</button>`).join('');
@@ -657,7 +664,7 @@ function savePlan() {
   if (!name) { $('pn').focus(); return toast('اكتب اسمه، عشان تعرفه.'); }
   if (L.kind === 'month') {
     const [card, bank] = L.from.split('|'), day = Math.round(num($('pm').value)), blank = card === 'credit' && !$('pm').value.trim(); if (!blank && (day < 1 || day > 31)) { $('pm').focus(); return toast('اكتب اليوم من 1 لـ 31.'); }
-    const id = L.com?.id || 'c' + Date.now().toString(36), x = { id, name, day: blank ? 0 : day, cat, ...(L.cur === 'EGP' ? { amt: v.amt } : { cur: L.cur, fa: v.amt }), ...(card ? { card, bank } : {}) };
+    const id = L.com?.id || 'c' + Date.now().toString(36), x = { id, name, day: blank ? 0 : day, cat, ...(L.cur === 'EGP' ? { amt: v.amt } : { cur: L.cur, fa: v.amt }), ...(card ? { card, bank } : {}), ...($('pl').value ? { last: $('pl').value, ...(L.maybe ? { maybe: 1 } : {}) } : {}) };
     setCfg(c => ({ commits: L.com ? c.commits.map(o => o.id === id ? x : o) : [...c.commits, x] })); dlg.close(); return toast(L.com ? 'اتعدل.' : `"${name}" اتضاف كل شهر.`);
   }
   if (!v.due) { $('pd').focus(); return toast('اختار معاد الدفع.'); }
@@ -763,7 +770,7 @@ function settings() {
   <label for="sv">عايز تدّخر كام كل شهر</label><div class="two" style="grid-template-columns:minmax(0,1fr) 110px"><input id="sv" inputmode="numeric" value="${C.savings || ''}" placeholder="0"><button class="go" id="svgo" style="margin:0;min-height:48px">احفظ</button></div>
   ${APP ? `<label for="pday">آخر يوم ممكن المرتب يتأخر له</label><div class="two" style="grid-template-columns:minmax(0,1fr) 110px"><input id="pday" inputmode="numeric" value="${C.paylast || ''}" placeholder="1 لـ 31"><button class="go" id="pdgo" style="margin:0;min-height:48px">احفظ</button></div>` : ''}
   <h2 style="margin-top:24px">التزامات كل شهر</h2><p class="sub">جمعية، أقساط، إيجار، فواتير ثابتة. بنشيل فلوسها قبل ما نقول لك تصرف كام.</p>
-  <div>${C.commits.map(c => `<div class="row"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.lines ? `${n0(c.lines.length)} اشتراك` : c.day ? `يوم ${n0(c.day)} من الشهر، ` : 'يومه لسه مش معروف، '}${c.lines ? '' : c.cur ? esc(money(c.fa, c.cur)) : n0(c.amt) + ' جنيه'}${c.card ? '، ' + esc(CARD[c.card] + ' ' + c.bank) : ''}</small></span>${APP ? `<button class="pill" data-com="${esc(c.id)}">تعديل</button>` : `<button class="pill" data-rmc="${esc(c.id)}">شيله</button>`}</div>`).join('') || '<p class="sub" style="padding:12px 0">مفيش التزامات لسه.</p>'}</div>
+  <div>${C.commits.map(c => `<div class="row"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.lines ? `${n0(c.lines.length)} اشتراك` : c.day ? `يوم ${n0(c.day)} من الشهر، ` : 'يومه لسه مش معروف، '}${c.lines ? '' : c.cur ? esc(money(c.fa, c.cur)) : n0(c.amt) + ' جنيه'}${c.card ? '، ' + esc(CARD[c.card] + ' ' + c.bank) : ''}${c.last ? `، ${M.over.some(o => o.id === c.id) ? 'خلصت، ' : ''}${lastSay(c)}` : ''}</small></span>${APP ? `<button class="pill" data-com="${esc(c.id)}">تعديل</button>` : `<button class="pill" data-rmc="${esc(c.id)}">شيله</button>`}</div>`).join('') || '<p class="sub" style="padding:12px 0">مفيش التزامات لسه.</p>'}</div>
   ${APP ? '<button class="alt" id="addmonth">ضيف التزام شهري</button>' : `<label for="cn">التزام جديد</label><input id="cn" placeholder="الاسم" maxlength="40"><div class="two" style="margin-top:8px"><input id="ca" inputmode="numeric" placeholder="المبلغ" aria-label="المبلغ"><input id="cd" inputmode="numeric" placeholder="يوم كام في الشهر" aria-label="يوم كام في الشهر"></div>
   <label for="cc">تصنيفه</label><select id="cc">${Object.keys(OUT).map(c => `<option value="${c}">${catName(c)}</option>`).join('')}</select><button class="go" id="cgo">ضيف الالتزام</button>`}
   <h2 style="margin-top:28px">مصاريف جاية لمرة واحدة</h2><p class="sub">كورس، تأمين، سفرية. ليها معاد واحد ومش بتتكرر.</p>
@@ -900,6 +907,8 @@ document.addEventListener('click', e => {
   else if (d.once) { const o = M.once.find(o => o.id === d.once); if (o) plan(o); }
   else if (b.id === 'addmonth') plan(null, { kind: 'month' });
   else if (d.com) { const c = cfg().commits.find(c => c.id === d.com); if (c?.lines) group(c.id); else if (c) plan(null, { com: c }); }
+  else if (d.goon) { const old = cfg().commits.find(c => c.id === d.goon), set = x => setCfg(c => ({ commits: c.commits.map(o => o.id === d.goon ? x : o) })), { last, maybe, ...on } = old; set(on); toast(`"${old.name}" رجعت كل شهر.`, () => set(old)); }
+  else if (d.pmay) { L.maybe = d.pmay === '1'; planParts(); }
   else if (d.sub !== undefined) subForm(d.sub);
   else if (d.severy) { G.n = +d.severy; everyDraw(); }
   else if (b.id === 'subgo') saveSub();
@@ -937,6 +946,7 @@ document.addEventListener('input', e => {
   const i = e.target.id;
   if (i === 'q') { q = e.target.value; draw(); }
   else if (i === 'msg') parseMsg();
+  else if (i === 'pl') planParts();
   else if (i === 'pa' || i === 'pd') how();
   else if (['im', 'ia', 'if', 'id'].includes(i) && I && $('ihow')) splitHow(i);
   else if (i === 'fast') { const r = Reader.quick(e.target.value); if (r) { $('amt').value = r.amt; $('nm').value = r.name; const rule = cfg().rules[Reader.key(r.name)]; const c = rule || r.cat; if (sameSide(c, E.dir)) { E.cat = c; parts(); } } }
