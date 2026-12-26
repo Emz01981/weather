@@ -150,7 +150,58 @@ function all() {
   // The same amount leaving one account and landing in another within the half hour is the person's own money moving.
   for (const p of l.filter(t => t.kind === 'in' && t.dir === 'in' && !t.set && t.amt)) { const t = l.find(t => t.kind === 'out' && t.dir === 'out' && !t.set && t.amt === p.amt && Math.abs(t.ts - p.ts) <= 18e5); if (t) { t.dir = t.cat = 'move'; p.dir = p.cat = 'move'; } }
   const to = cfg().tos || {}; for (const t of l) if (t.dir === 'move' && !t.to && t.kind !== 'in' && t.kind !== 'cardpay') { const x = to[Reader.key(t.name)]; if (x) t.to = x; }
+  price(l); PL = plans(l);
   return l.sort((a, b) => b.ts - a.ts);
+}
+/* ---------- a purchase in dollars: until the bank's own figure is known, it counts at an estimate that is marked as one ---------- */
+const FEE = { CIB: 1.03, QNB: 1.02, 'بنك مصر': 1.03 }; // what each bank adds on its rate for a purchase in another currency
+const RATE = ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json', 'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json'];
+function rateAt(c, ts) { // the known rate of the nearest day
+  const r = cfg().rates || {}; let x = null;
+  for (const d in r) if (r[d][c] > 0) { const gap = Math.abs(day0(dayOf(d)) - day0(ts)); if (!x || gap < x.gap) x = { v: r[d][c], gap }; }
+  return x;
+}
+function price(l) {
+  if (!APP) return; const real = {}, k = t => [t.bank, t.card, t.fc].join();
+  for (const t of l) if (t.fc && t.amt && t.fa && t.dir !== 'cash' && !(real[k(t)]?.ts > t.ts)) real[k(t)] = t;
+  for (const t of l) if (t.fc && !t.amt && t.fa) {
+    // The last real figure from the same card says what this bank really adds; before there is one, its published fee does.
+    const r = rateAt(t.fc, t.ts), x = real[k(t)], rx = x && rateAt(x.fc, x.ts), add = rx && rx.gap <= 5 * DAY ? x.amt / (x.fa * rx.v) : 0;
+    const v = r ? t.fa * r.v * (add > .95 && add < 1.2 ? add : FEE[t.bank] || 1.03) : x ? t.fa * x.amt / x.fa : 0;
+    if (v) { t.amt = Math.round(v * 100) / 100; t.est = true; }
+  }
+}
+let rateTry = 0, rateBad = false;
+async function getRates() { // the same public file for everyone; nothing about the person is in the request
+  if (!APP || mode() !== 'real' || !ready || bankState !== 'ok' || document.hidden || now() - rateTry < 36e5) return;
+  const day = iso(now()), need = [...new Set(M.l.filter(t => t.fc && now() - t.ts < 45 * DAY).map(t => t.fc))], had = cfg().rates?.[day] || {};
+  if (!need.length || need.every(c => had[c])) return; rateTry = now();
+  for (const u of RATE) try {
+    const j = (await (await fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout?.(15e3) })).json()).usd, got = {};
+    if (!(j.egp > 5 && j.egp < 500)) continue;
+    for (const c of need) { const v = j.egp / (c === 'USD' ? 1 : j[c.toLowerCase()]); if (v > 0 && v < 1e5) got[c] = Math.round(v * 1e4) / 1e4; }
+    rateBad = false; if (Object.keys(got).length) addRates(got, true); return;
+  } catch { }
+  rateBad = true; draw();
+}
+const addRates = (got, soft) => setCfg(c => { const day = iso(now()), r = { ...(c.rates || {}) }; r[day] = soft ? { ...got, ...(r[day] || {}) } : { ...(r[day] || {}), ...got }; return { rates: Object.fromEntries(Object.entries(r).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-70)) }; });
+/* ---------- installments on a credit card: the whole price stays owed, and only each month's part is spending ---------- */
+let PL = [];
+const monthsOn = (t, n) => { const d = new Date(t), w = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(w, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return day0(d.getTime()); };
+function plans(l) {
+  const P = [], today = day0(now()); if (!APP) return P;
+  for (const k in docs) if (k.startsWith('f-') && docs[k].inst && docs[k].m === mode()) {
+    const p = { ...docs[k], id: k, next: [] }, t = p.tx && l.find(t => t.id === p.tx || t.mid === p.tx); if (p.tx && !t) continue;
+    if (t) { t.plan = p; p.t = t; p.name = t.name; p.cat = t.cat; }
+    const part = t ? Math.min(p.mon, t.amt / p.n) : p.mon; p.all = part * p.n; p.done = 0;
+    for (let i = 0; i < p.n; i++) {
+      const due = monthsOn(p.first, i), fee = i ? 0 : p.fee || 0, amt = Math.round((p.mon + fee) * 100) / 100;
+      if (due > today) { p.next.push({ due, amt, part }); continue; }
+      p.done++; l.push({ id: 'i-' + k + '-' + i, ts: due, amt, name: p.name, cat: p.cat, dir: 'out', pay: 'card', src: 'sms', card: 'credit', ...(p.on ? { bank: p.on } : {}), inst: p, no: i + 1, ex: amt - part });
+    }
+    P.push(p);
+  }
+  return P.sort((a, b) => (a.next[0]?.due || 9e15) - (b.next[0]?.due || 9e15));
 }
 const sameSum = (a, b) => (a.fc || 'EGP') === (b.fc || 'EGP') && Math.abs((a.fa || a.amt) - (b.fa || b.amt)) < .01;
 const sameSide = (cat, dir) => cat === 'move' || (dir === 'in' ? cat in IN : dir !== 'cash' && cat in OUT);
@@ -162,28 +213,42 @@ const accs = () => !APP ? [] : Object.keys(docs).filter(k => k.startsWith('a-') 
 function accOf(t, A) { // the account a movement came out of, or landed in
   const own = t.ac && A.find(a => a.id === t.ac); if (own) return own;
   if (t.pay === 'cash') return A.find(a => a.kind === 'spend' && a.on === 'cash');
-  if (t.card === 'credit' || t.kind === 'cardpay') return A.find(a => a.kind === 'credit' && a.on === t.bank);
+  if (t.card === 'credit' || t.kind === 'cardpay') { const C = A.filter(a => a.kind === 'credit'); return C.find(a => a.on === t.bank) || (!t.bank && C.length === 1 ? C[0] : undefined); }
   const S = A.filter(a => a.kind === 'spend' && a.on !== 'cash'); return t.bank ? S.find(a => a.on === t.bank) : S[0];
 }
 // What one movement does to the accounts. For a credit card, money in means less owed.
 function moves(t, A) {
-  const v = t.amt, a = accOf(t, A), r = []; if (!v) return r; const add = (x, n) => { if (x) r.push([x, n]); };
+  const v = t.amt, a = accOf(t, A), r = []; if (!v) return r; if (t.inst) return a && t.ex ? [[a, -t.ex]] : r; /* its price was already owed; only what the bank adds is new */ const add = (x, n) => { if (x) r.push([x, n]); };
   if (t.kind === 'cardpay') { add(a, v); if (!t.pair) { const S = A.filter(x => x.kind === 'spend' && x.on !== 'cash'); add(S.find(x => x.on === t.bank) || S[0], -v); } }
   else if (t.dir === 'in' || t.dir === 'back' || t.dir === 'move' && t.kind === 'in') add(a, v);
   else { add(a, -v); if (t.dir === 'cash') add(A.find(x => x.kind === 'spend' && x.on === 'cash'), v); else if (t.dir === 'move' && t.to && t.to !== a?.id) add(A.find(x => x.id === t.to), v); }
   return r;
 }
 function accounts(l) {
-  const A = accs().map(a => ({ ...a, now: a.kind === 'credit' ? -a.bal : a.bal, from: a.at, by: a.by || 'me' })); if (!A.length) return { A, on: false, money: 0, owed: 0, saved: 0 };
+  const A = accs().map(a => ({ ...a, now: a.kind === 'credit' ? -a.bal : a.bal, from: a.at, by: a.by || 'me' })); if (!A.length) return { A, on: false, money: 0, owed: 0, saved: 0, fut: 0 };
   // By the text's own time: a text that arrives late never replaces a newer balance.
   for (const t of [...l].reverse()) if (t.bal !== undefined && t.card === 'debit') { const a = accOf(t, A); if (a && a.kind === 'spend' && t.ts >= a.from) { a.now = t.bal; a.from = t.ts; a.by = 'bank'; } }
-  for (const t of l) for (const [a, n] of moves(t, A)) if (t.ts > a.from) a.now += n;
+  for (const t of l) for (const [a, n] of moves(t, A)) if (t.ts > a.from) { a.now += n; if (t.est && n < 0) a.est = (a.est || 0) - n; }
+  for (const p of PL) { const a = A.find(a => a.kind === 'credit' && a.on === p.on); if (!a) continue; if (p.add && p.made > a.from) a.now -= p.all; a.fut = (a.fut || 0) + p.next.reduce((s, x) => s + x.part, 0); }
+  for (const a of A) if (a.fut) a.fut = Math.min(a.fut, Math.max(0, -a.now));
   const sum = k => A.filter(a => a.kind === k).reduce((s, a) => s + a.now, 0);
-  return { A, on: A.some(a => a.kind === 'spend'), money: sum('spend'), saved: sum('save'), owed: A.filter(a => a.kind === 'credit').reduce((s, a) => s + Math.max(0, -a.now), 0) };
+  return { A, on: A.some(a => a.kind === 'spend'), money: sum('spend'), saved: sum('save'), owed: A.filter(a => a.kind === 'credit').reduce((s, a) => s + Math.max(0, -a.now), 0), fut: A.reduce((s, a) => s + (a.fut || 0), 0) };
+}
+// What is due on each card this time. It is typed from the statement, and payments made after that lower it.
+// "With the salary": nothing is taken off before the salary lands. Once it lands the amount comes off it, unless the payment's text came first.
+function dues(l, A, sal, end) {
+  for (const a of A) if (a.kind === 'credit') {
+    const paid = t0 => l.reduce((s, t) => s + (t.kind === 'cardpay' && t.ts > t0 && accOf(t, A) === a ? t.amt : 0), 0), v = a.pay || 0; a.dueNow = 0; a.later = false; a.next = 0; if (!v) { a.miss = -a.now >= 1; continue; }
+    if (a.with === 'day') { a.payday = nextDay(a.day, a.payat); a.dueNow = Math.max(0, v - paid(a.payat)); a.later = sal.length > 0 && a.payday >= end; a.miss = -a.now >= 1 && a.dueNow < 1 && now() > a.payday + 20 * DAY; continue; }
+    const s = sal[sal.length - 1], w = s && plus(s, -3), fresh = s && a.payat > plus(s, 1) && (a.payat > plus(s, 4) || paid(w) >= 1); // an amount typed after the payment is for the next salary
+    a.payday = s && !fresh ? s : end; a.dueNow = s && !fresh ? Math.max(0, v - paid(w)) : s ? v : Math.max(0, v - paid(a.payat));
+    a.later = !s || !!fresh; if (a.dueNow < 1 && s && !fresh) { a.later = true; a.dueNow = v; a.payday = end; a.again = true; }
+  }
 }
 function tally(l) {
   const c = {}; let inn = 0, card = 0, atm = 0, cash = 0;
   for (const t of l) {
+    if (t.plan) continue; // bought in installments: each month's part counts, not the price
     if (t.dir === 'in') inn += t.amt; else if (t.dir === 'cash') atm += t.amt;
     else if (t.dir === 'out') { c[t.cat] = (c[t.cat] || 0) + t.amt; if (t.pay === 'cash') cash += t.amt; else card += t.amt; }
     else if (t.dir === 'back') { c[t.cat] = (c[t.cat] || 0) - t.amt; card -= t.amt; }
@@ -206,12 +271,15 @@ function model() {
   const l = all(), today = day0(now()), C = cfg(), sal = [], acc = accounts(l); wallet = acc.A.some(a => a.kind === 'spend' && a.on === 'cash');
   for (const t of l.filter(t => t.cat === 'salary' && t.dir === 'in' && t.ts <= now() + DAY).reverse()) if (!sal.length || diff(sal[sal.length - 1], t.ts) > 12) sal.push(day0(t.ts));
   const first = new Date(today); first.setDate(1);
-  let start = sal.length ? sal[sal.length - 1] : first.getTime(), end = nextMonth(start), late = false;
-  if (end <= today) { late = sal.length > 0; if (!late) { start = first.getTime(); end = nextMonth(start); } else end = plus(today, 1); }
+  // The salary has no fixed day, only a latest one: the money is spread up to and including it, and the salary itself opens the new month whenever it lands.
+  const pd = APP && C.paylast || 0, seen = Math.min(today, ...acc.A.map(a => a.made), ...l.filter(t => t.made).map(t => t.made));
+  let start = sal.length ? sal[sal.length - 1] : first.getTime(), end = pd ? plus(nextDay(pd, sal.length ? plus(start, 20) : seen), 1) : nextMonth(start), late = false;
+  if (end <= today) { late = sal.length > 0 || pd > 0; if (!late) { start = first.getTime(); end = nextMonth(start); } else end = plus(today, 1); }
+  dues(l, acc.A, sal, end);
   const cur = l.filter(t => t.ts >= start), T = tally(cur), at = diff(start, today), left = acc.on && late ? 7 : Math.max(1, diff(today, end));
   const pastStart = sal.length > 1 ? sal[sal.length - 2] : null, past = pastStart ? l.filter(t => t.ts >= pastStart && t.ts < plus(pastStart, at + 1) && t.ts < start) : [];
-  const used = new Set(), asc = l.filter(t => t.dir === 'out').reverse(), once = [];
-  for (const k in docs) if (k.startsWith('f-') && docs[k].m === mode()) once.push({ no: [], ...docs[k], id: k, once: true });
+  const used = new Set(l.filter(t => t.inst).map(t => t.id)), asc = l.filter(t => t.dir === 'out' && !t.inst).reverse(), once = [];
+  for (const k in docs) if (k.startsWith('f-') && !docs[k].inst && docs[k].m === mode()) once.push({ no: [], ...docs[k], id: k, once: true });
   once.sort((a, b) => a.due - b.due);
   for (const o of once) { o.hit = asc.find(t => t.cid === o.id); if (o.hit) used.add(o.hit.id); }
   for (const o of once) if (!o.hit) {
@@ -223,19 +291,22 @@ function model() {
   for (const o of once) { Object.assign(o, part(o, { sal, start, end })); o.paid = !!o.hit; o.now = o.paid && o.hit.ts >= start; }
   const kept = once.filter(o => o.now).reduce((s, o) => s + o.saved, 0);
   const coms = C.commits.map(c => {
-    const hit = cur.find(t => !used.has(t.id) && t.dir === 'out' && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
+    const hit = cur.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
     const d = new Date(start), lim = x => new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); let due = new Date(d.getFullYear(), d.getMonth(), 1); due.setDate(Math.min(c.day, lim(due)));
     if (due.getTime() < start) { due = new Date(d.getFullYear(), d.getMonth() + 1, 1); due.setDate(Math.min(c.day, lim(due))); }
     return { ...c, share: c.amt, paid: !!hit, due: due.getTime() };
-  }).concat(once).sort((a, b) => a.due - b.due);
+  }).concat(once, acc.A.filter(a => a.dueNow >= 1).map(a => ({ card: a, id: a.id, name: a.name, cat: 'card', amt: a.dueNow, share: a.later ? 0 : a.dueNow, later: a.later, due: a.payday, paid: false })),
+    PL.filter(p => !acc.A.some(a => a.kind === 'credit' && a.on === p.on)).flatMap(p => p.next.filter(x => x.due < end).map(x => ({ inst: p, id: p.id, name: p.name, cat: p.cat, amt: x.amt, share: x.amt, due: x.due, paid: false })))).sort((a, b) => a.due - b.due);
   // With real balances, money kept from earlier salaries is still in the accounts, so it is set aside too. What went into savings this month counts toward the goal.
   if (acc.on) for (const c of coms) if (c.once && !c.paid) { c.share += c.saved; c.saved = 0; }
   const isSave = id => acc.A.some(a => a.id === id && a.kind === 'save'), put1 = acc.on ? cur.reduce((s, t) => s + (t.dir === 'move' ? (isSave(t.to) ? t.amt : 0) - (isSave(t.ac) ? t.amt : 0) : 0), 0) : 0;
-  const savings = Math.max(0, C.savings - Math.max(0, put1)), held = coms.filter(c => !c.paid).reduce((s, c) => s + c.share, 0), rest = acc.on ? acc.money - acc.owed : T.inn + kept - T.spent, free = rest - held - savings;
+  const savings = Math.max(0, C.savings - Math.max(0, put1)), held = coms.filter(c => !c.paid).reduce((s, c) => s + c.share, 0), rest = acc.on ? acc.money : T.inn + kept - T.spent, free = rest - held - savings;
   // Today's share: commitments were already set aside, and cash logged today may come out of an earlier withdrawal.
-  const spentToday = Math.max(0, T.spent - tally(cur.filter(t => t.ts < today)).spent - cur.filter(t => used.has(t.id) && t.ts >= today).reduce((s, t) => s + t.amt, 0));
+  // With real balances, a credit purchase is not out of the money yet: it comes with a later card payment.
+  const own = acc.on ? cur.filter(t => t.card !== 'credit' && accOf(t, acc.A)?.kind !== 'credit') : cur, O = tally(own);
+  const spentToday = Math.max(0, O.spent - tally(own.filter(t => t.ts < today)).spent - own.filter(t => used.has(t.id) && t.ts >= today).reduce((s, t) => s + t.amt, 0));
   const perDay = (free + spentToday) / left, safeToday = perDay - spentToday;
-  return { l, cur, T, start, end, late, at, left, today, sal, past: tally(past), pastL: past, coms, once, kept, held, rest, free, savings, acc, on: T.inn > 0 || acc.on, spentToday, perDay, safeToday, C };
+  return { l, cur, T, start, end, late, at, left, today, sal, past: tally(past), pastL: past, coms, once, kept, held, rest, free, savings, acc, own, O, on: T.inn > 0 || acc.on, spentToday, perDay, safeToday, C, last: pd && !late ? plus(end, -1) : end };
 }
 
 /* ---------- tips from the pattern ---------- */
@@ -244,18 +315,18 @@ function tips(M) {
   if (!M.cur.length) return r;
   if (M.free < 0) add(100, 'bills', `الباقي مش مغطي اللي عليك بـ ${n0(-M.free)} جنيه`, `أول حاجة تتراجع هي الادخار، وبعدها أكبر بند ينفع يستنى للمرتب الجاي.`, 1);
   else if (T.inn && M.at > 2) {
-    const daily = (T.spent - M.coms.filter(c => c.once ? c.now : c.paid).reduce((s, c) => s + (c.hit ? c.hit.amt : c.amt), 0)) / (M.at + 1);
+    const daily = Math.max(0, M.O.spent - M.coms.filter(c => (c.once ? c.now : c.paid) && !(c.hit && !M.own.includes(c.hit))).reduce((s, c) => s + (c.hit ? c.hit.amt : c.amt), 0) - M.own.reduce((s, t) => s + (t.inst ? t.amt : 0), 0)) / (M.at + 1);
     if (daily > M.perDay * 1.1) add(95, 'bills', `بتصرف في اليوم حوالي ${n0(daily)}، والباقي يكفي ${n0(M.perDay)}`, `لو كمّلت بنفس المعدل، الفلوس المتاحة تخلص بعد حوالي ${days(Math.max(1, Math.floor(M.free / daily)))}، والمرتب بعد ${days(M.left)}.`, 1);
     else add(40, 'shield', 'ماشي كويس لحد المرتب الجاي', `معدلك ${n0(daily)} في اليوم، وده في حدود اللي متاح لك.`);
   }
   const one = c => M.once.filter(o => o.now && o.hit.cat === c).reduce((s, o) => s + o.hit.amt, 0);
   const ups = Object.keys(T.cats).filter(c => c in OUT && c !== 'other' && past.cats[c] && T.cats[c] - one(c) - past.cats[c] > Math.max(300, past.cats[c] * .2)).sort((a, b) => (T.cats[b] - past.cats[b]) - (T.cats[a] - past.cats[a]));
   if (ups[0]) { const c = ups[0], d = T.cats[c] - past.cats[c]; add(85, c, `${catName(c)} زاد ${n0(d)} جنيه عن الشهر اللي فات`, `وصل ${n0(T.cats[c])} لحد النهارده، وكان ${n0(past.cats[c])} في نفس اليوم.`, 1); }
-  const by = {}; for (const t of M.cur) if (t.dir === 'out' && t.pay !== 'cash' && !['gam', 'bills', 'school', 'other', 'home'].includes(t.cat)) (by[t.name] ??= []).push(t.amt);
+  const by = {}; for (const t of M.cur) if (t.dir === 'out' && t.pay !== 'cash' && !t.plan && !t.inst && !['gam', 'bills', 'school', 'other', 'home'].includes(t.cat)) (by[t.name] ??= []).push(t.amt);
   const often = Object.entries(by).filter(e => e[1].length > 3).sort((a, b) => b[1].length - a[1].length)[0];
   if (often) { const s = often[1].reduce((a, b) => a + b, 0), avg = s / often[1].length; add(80, 'food', `${esc(often[0])}: ${often[1].length} مرات بـ ${n0(s)} جنيه`, `متوسط المرة ${n0(avg)}. مرتين أقل في الشهر يوفروا لك حوالي ${n0(avg * 2)}.`); }
   if (T.loose > 300) add(75, 'cash', `${n0(T.loose)} جنيه كاش مش معروف راحوا فين`, 'سجّل مصاريف الكاش من زرار +، حتى لو بشكل تقريبي. زي: "سباك 640".');
-  const un = M.cur.filter(t => t.dir === 'out' && t.cat === 'other'); if (un.length) add(60, 'other', un.length === 1 ? 'حركة واحدة من غير تصنيف' : un.length === 2 ? 'حركتين من غير تصنيف' : `${un.length} حركات من غير تصنيف`, 'اختار لهم تصنيف مرة واحدة، والمرة الجاية نفس المكان هيتصنف لوحده.');
+  const un = M.cur.filter(t => t.dir === 'out' && t.cat === 'other' && !t.inst); if (un.length) add(60, 'other', un.length === 1 ? 'حركة واحدة من غير تصنيف' : un.length === 2 ? 'حركتين من غير تصنيف' : `${un.length} حركات من غير تصنيف`, 'اختار لهم تصنيف مرة واحدة، والمرة الجاية نفس المكان هيتصنف لوحده.');
   if (T.cats.fees > 0) add(35, 'fees', `رسوم البنك الشهر ده ${n0(T.cats.fees)} جنيه`, 'اسأل البنك هي على إيه، وهل فيه حساب أو طريقة سحب من غيرها.');
   if (T.inn && M.at >= 5) { const w = tally(M.cur.filter(t => t.ts < plus(M.start, 5) && t.dir !== 'in')).spent, p = Math.round(w / T.spent * 100); if (p >= 35) add(50, 'salary', `${p}% من صرفك كان في أول 5 أيام بعد المرتب`, 'خلّي الالتزامات تتدفع الأول، وأجّل أي شراء كبير للأسبوع التاني.'); }
   return r.sort((a, b) => b.w - a.w);
@@ -274,13 +345,16 @@ const GEN = [
 let tab = 'home', q = '', chip = 'all', M;
 const NAV = [['home', 'home', 'الرئيسية'], ['list', 'list', 'الحركات'], ['add'], ['sms', 'sms', 'رسالة البنك'], ['tips', 'tips', 'نصايح']];
 const CHIPS = [['all', 'الكل'], ['out', 'صرف'], ['in', 'دخل'], ['cash', 'كاش'], ['other', 'محتاج تصنيف']];
-const sign = t => t.fc && !t.amt ? `<span class="${t.dir === 'in' || t.dir === 'back' ? 'plus' : 'out'}">${esc(money(t.fa, t.fc))}</span>` : t.dir === 'in' || t.dir === 'back' ? `<span class="plus num">+${nf2.format(t.amt)}</span>` : `<span class="num">${nf2.format(t.amt)}</span>`;
-const row = t => `<button class="row${t.fc && !t.amt || t.kind === 'out' && t.cat === 'other' ? ' w' : ''}" data-tx="${esc(t.id)}"><span class="ic">${ic(t.cat)}</span><span class="n">${esc(t.name || catName(t.cat))}<small>${esc(catName(t.cat))}${via(t) ? '، ' + esc(via(t)) : ''}${t.pay === 'cash' ? '، كاش' : ''}${t.dir === 'back' ? '، مرتجع' : ''}${t.kind === 'out' && t.cat === 'other' ? '، اختار راح في إيه' : ''}${t.fc ? t.amt ? '، ' + esc(money(t.fa, t.fc)) : '، اكتب المبلغ بالجنيه' : ''}</small></span><span class="a">${sign(t)}</span></button>`;
+const sign = t => t.fc && !t.amt ? `<span class="${t.dir === 'in' || t.dir === 'back' ? 'plus' : 'out'}">${esc(money(t.fa, t.fc))}</span>` : t.dir === 'in' || t.dir === 'back' ? `<span class="plus num">${t.est ? '≈ ' + nf.format(t.amt) : '+' + nf2.format(t.amt)}</span>` : `<span class="num">${t.est ? '≈ ' + nf.format(t.amt) : nf2.format(t.amt)}</span>`;
+const monthsN = n => n === 2 ? 'شهرين' : n > 2 && n < 11 ? `${n} شهور` : `${n} شهر`;
+const row = t => `<button class="row${t.fc && (!t.amt || t.est) || t.plan || t.inst || t.kind === 'out' && t.cat === 'other' ? ' w' : ''}" data-tx="${esc(t.id)}"><span class="ic">${ic(t.cat)}</span><span class="n">${esc(t.name || catName(t.cat))}<small>${esc(catName(t.cat))}${via(t) ? '، ' + esc(via(t)) : ''}${t.pay === 'cash' ? '، كاش' : ''}${t.dir === 'back' ? '، مرتجع' : ''}${t.kind === 'out' && t.cat === 'other' ? '، اختار راح في إيه' : ''}${t.fc ? t.amt ? '، ' + esc(money(t.fa, t.fc)) + (t.est ? '، تقدير' : '') : '، اكتب المبلغ بالجنيه' : ''}${t.plan ? `، متقسّطة على ${monthsN(t.plan.n)}` : ''}${t.inst ? `، قسط ${t.no} من ${t.inst.n}` : ''}</small></span><span class="a">${sign(t)}</span></button>`;
 const byDay = l => { let h = '', d = 0; for (const t of l) { const x = day0(t.ts); if (x !== d) { d = x; h += `<p class="day"><span>${x === day0(now()) ? 'النهارده' : dLong.format(x)}</span></p>`; } h += row(t); } return h; };
 const tipH = t => `<div class="tip${t.warn ? ' warn' : ''}"><span class="ic">${ic(t.k)}</span><div><h3>${t.h}</h3><p>${t.p}</p></div></div>`;
 
+// The bank's own text for the same purchase in pounds, when it sends one after the dollar text.
+const laterText = t => M.l.find(x => !x.fc && x.dir === 'out' && x.kind === 'buy' && x.bank === t.bank && x.card === t.card && samePlace(x.name, t.name) && x.ts >= t.ts && x.ts - t.ts < 10 * DAY && Math.abs(x.amt - t.amt) < t.amt * .12 && !(docs[idOf(t)]?.nope || []).includes(x.id));
 const setAside = o => !M.sal.length ? 'هنحسب نصيبه أول ما تسجّل المرتب' : `شايلين له ${n0(o.share + o.saved)} لحد دلوقتي`;
-const comRow = c => c.once ? `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-once="${esc(c.id)}">${esc(c.name)}<small>${c.due < day0(now()) ? 'كان معاده ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.n > 1 ? '<br>' + setAside(c) : ''}</small></button><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`
+const comRow = c => c.card ? `<div class="row w"><span class="ic">${ic('card')}</span><button class="n" data-acc="${esc(c.id)}">دفعة ${esc(c.name)}<small>${!c.miss ? c.card.with !== 'day' ? c.later ? `${n0(c.amt)} جنيه، هتتخصم من المرتب الجاي${c.card.again ? '. عدّلها لو الكشف اتغيّر' : ''}` : `${n0(c.amt)} جنيه، من المرتب اللي نزل` : `${c.due < day0(now()) ? 'كان معادها ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.later ? '، من المرتب الجاي' : ''}` : 'ناقص تكتب هتدفع كام'}</small></button>${c.miss ? `<button class="pill" data-acc="${esc(c.id)}">اكتبها</button>` : c.later ? `<button class="pill" data-acc="${esc(c.id)}">تعديل</button>` : `<button class="pill" data-paycard="${esc(c.id)}">اتدفعت</button>`}</div>` : c.inst ? `<button class="row w" data-inst="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${dShort.format(c.due)}، قسط على الكريدت</small></span><span class="a">${n0(c.amt)}</span></button>` : c.once ? `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-once="${esc(c.id)}">${esc(c.name)}<small>${c.due < day0(now()) ? 'كان معاده ' : ''}${dShort.format(c.due)}، ${n0(c.amt)} جنيه${c.n > 1 ? '<br>' + setAside(c) : ''}</small></button><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`
   : `<div class="row"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر</small></span><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
 function draw() {
   fresh(); M = model(); const real = mode() === 'real', { T } = M, empty = !M.cur.length && !M.l.length;
@@ -292,35 +366,43 @@ function draw() {
   if (tab === 'home') {
     $('safe').textContent = M.on ? nf.format(Math.max(0, Math.floor(M.safeToday))) : '0';
     $('say').textContent = !M.on ? APP ? 'اكتب معاك كام دلوقتي عشان نحسب' : 'سجّل المرتب عشان نحسب' : M.safeToday >= 0 ? 'تقدر تصرف النهارده' : 'خلّصت نصيب النهارده';
-    $('under').innerHTML = !M.on ? APP ? M.acc.A.length ? 'فاضل الحساب اللي بتصرف منه. ضيفه من "حساباتي" تحت.' : 'ضيف حساباتك من "حساباتي" تحت.' : 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ماتسجلش. سجّله أول ما ينزل.' + (M.acc.on ? ' حاسبينها على أسبوع لحد ما ينزل.' : '') : M.acc.on && !M.sal.length ? `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}حاسبينها على ${days(M.left)}، لحد أول الشهر. أول ما المرتب يتسجل هنحسب على معاده.` : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`;
-    const s = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`, lastSal = M.sal[M.sal.length - 1];
-    $('sum').innerHTML = M.acc.on ? s('معاك في اللي بتصرف منه', n0(M.acc.money)) + (M.acc.owed >= 1 ? s('عليك على الكريدت', '− ' + n0(M.acc.owed)) : '') + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + (M.savings >= 1 ? s('الادخار بتاعك', '− ' + n0(M.savings)) : '') + s(`المتاح على ${days(M.left)}`, n0(M.free)) : s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
+    $('under').innerHTML = !M.on ? APP ? M.acc.A.length ? 'فاضل الحساب اللي بتصرف منه. ضيفه من "حساباتي" تحت.' : 'ضيف حساباتك من "حساباتي" تحت.' : 'دوس على + واختار "دخل".' : M.late ? 'معاد المرتب عدّى ولسه ما وصلش هنا. لو نزل، الصق رسالته في "رسالة البنك".' + (M.acc.on ? ' حاسبينها على أسبوع لحد ما ينزل.' : '') : M.acc.on && !M.sal.length ? `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}${M.C.paylast ? `محسوبة على ${days(M.left)}، لحد ${dShort.format(M.last)}، آخر معاد للمرتب.` : `حاسبينها على ${days(M.left)}، لحد أول الشهر. أول ما المرتب يتسجل هنحسب على معاده.`}` : `${M.spentToday > 0 ? `صرفت النهارده ${n0(M.spentToday)} من نصيب اليوم، ${n0(Math.max(0, M.perDay))}. ` : ''}${M.C.paylast && APP ? `محسوبة على ${days(M.left)}، لحد ${dShort.format(M.last)}، آخر معاد للمرتب.` : `المرتب الجاي بعد ${days(M.left)}، حوالي ${dLong.format(M.end)}.`}`;
+    const s = (a, b, key) => `<div${key === undefined ? '' : key ? ' class="k1"' : ' class="k0"'}><span>${a}</span><span>${b}</span></div>`, lastSal = M.sal[M.sal.length - 1];
+    const gap = M.acc.on ? M.acc.A.filter(a => a.miss) : []; if (gap.length) $('under').innerHTML += ` الرقم ده من غير دفعة ${gap.map(a => esc(a.name)).join(' و')}. اكتبها تحت في "لسه هيتدفع".`;
+    $('sum').innerHTML = M.acc.on ? s('معاك في اللي بتصرف منه', n0(M.acc.money)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + (M.savings >= 1 ? s('الادخار بتاعك', '− ' + n0(M.savings)) : '') + s(`المتاح على ${days(M.left)}`, n0(M.free), 1) + M.coms.filter(c => c.card && c.later && c.card.with !== 'day').map(c => s(`محجوز من المرتب الجاي، دفعة ${esc(c.name)}`, n0(c.amt), 0)).join('') : s(lastSal ? `دخلك من يوم المرتب، ${dShort.format(lastSal)}` : 'دخلك من أول الشهر', n0(T.inn)) + (M.kept >= 1 ? s('شايله من مرتبات فاتت', n0(M.kept)) : '') + s('صرفت لحد دلوقتي', '− ' + n0(T.spent)) + s('شايلينه للي لسه هيتدفع', '− ' + n0(M.held)) + s('الادخار بتاعك', '− ' + n0(M.savings)) + s(`المتاح على ${days(M.left)}`, n0(M.free));
     accDraw(s);
     const F = M.cur.filter(t => t.fc && t.dir !== 'move'), todo = F.filter(t => !t.amt), add = l => { const o = {}; for (const t of l) o[t.fc] = (o[t.fc] || 0) + (t.dir === 'in' || t.dir === 'back' ? -1 : 1) * t.fa; return Object.entries(o).filter(e => Math.abs(e[1]) > .004).map(([c, v]) => esc(money(Math.abs(v), c)) + (v < 0 ? ' داخلين' : '')).join(' و'); };
-    $('sumfx').innerHTML = todo.length && add(todo) ? `مش محسوب هنا: ${add(todo)}، لسه من غير مبلغ بالجنيه.` : '';
+    const ES = F.filter(t => t.est), E1 = ES.filter(t => M.own.includes(t)), last = F.find(t => t.est);
+    $('sumfx').innerHTML = (M.acc.on && (M.acc.A.some(a => a.kind === 'credit') || M.cur.some(t => t.card === 'credit')) ? 'اللي بتشتريه بالكريدت مش بينقص الرقم ده. بيتزوّد على اللي عليك، وبيتخصم مع دفعته. ' : '') + (E1.length ? `فيه ${add(E1) || 'عمليات بعملة تانية'} محسوبين هنا بالتقدير، لحد ما البنك يخصمهم.` : todo.length && add(todo) ? `مش محسوب هنا: ${add(todo)}، لسه من غير مبلغ بالجنيه.` : '');
+    getRates();
     $('fxsec').hidden = !F.length;
     if (F.length) {
       const f = d => add(F.filter(t => t.dir === d)).replace(/ داخلين/g, ''), out = add(F.filter(t => t.dir === 'out' || t.dir === 'cash'));
       $('fxh').textContent = F.every(t => t.fc === 'USD') ? 'بالدولار' : 'بعملة تانية';
       $('fxsum').innerHTML = (out ? s(`صرفت من ${dShort.format(M.start)}`, out) : '') + (f('back') ? s('رجعلك', f('back')) : '') + (f('in') ? s('دخلك', f('in')) : '');
-      $('fxsay').textContent = todo.length ? 'اللي من غير مبلغ بالجنيه مش داخل في أرقامك فوق. دوس عليه واكتب اتخصم بكام.' : 'كلهم محسوبين بالجنيه في أرقامك فوق.';
-      $('fxl').innerHTML = [...todo, ...F.filter(t => t.amt)].slice(0, 6).map(row).join('');
+      $('fxsum').innerHTML += APP && F.some(t => t.amt) ? s(ES.length ? 'بالجنيه، تقريبًا' : 'بالجنيه', (ES.length ? '≈ ' : '') + n0(F.reduce((v, t) => v + (t.dir === 'in' || t.dir === 'back' ? -t.amt : t.amt), 0))) : '';
+      const r1 = last && rateAt(last.fc, last.ts);
+      $('fxsay').textContent = ES.length && !todo.length ? `${r1 ? `التقدير على ${nf2.format(Math.round(r1.v * 100) / 100)} جنيه لل${CUR[last.fc] || last.fc}، وفوقها عمولة البنك.` : 'التقدير على آخر خصم حقيقي كتبته.'} لما تعرف الخصم الحقيقي، دوس على العملية واكتبه.` : todo.length ? 'اللي من غير مبلغ بالجنيه مش داخل في أرقامك فوق. دوس عليه واكتب اتخصم بكام.' : 'كلهم محسوبين بالجنيه في أرقامك فوق.';
+      const pair = ES.map(t => ({ t, x: laterText(t) })).find(p => p.x);
+      $('fxl').innerHTML = [...todo, ...ES, ...F.filter(t => t.amt && !t.est)].slice(0, 6).map(row).join('') + (pair ? `<div class="got"><p>البنك بعت خصم ${n2(pair.x.amt)} جنيه لـ ${esc(pair.x.name)}. ده خصم الـ ${esc(money(pair.t.fa, pair.t.fc))}؟</p><button class="go" data-same="${esc(pair.t.id)}" data-x="${esc(pair.x.id)}">أيوه، خليهم عملية واحدة</button><button class="alt" data-notsame="${esc(pair.t.id)}" data-x="${esc(pair.x.id)}">لأ، دي عملية تانية</button></div>` : '') + (APP && todo.length ? `<button class="alt" data-setrate="${esc(todo[0].fc)}">اكتب سعر ال${esc(CUR[todo[0].fc] || todo[0].fc)} ونحسبهم بالتقدير</button>` : '');
     }
-    const cards = {}; for (const t of M.cur) if (t.card && ['out', 'back', 'cash'].includes(t.dir)) { const c = cards[via(t)] ??= { n: 0, e: 0, f: [], card: t.card }; c.n++; if (t.fc && !t.amt) c.f.push(t); else c.e += t.dir === 'back' ? -t.amt : t.amt; }
+    const cards = {}; for (const t of M.cur) if (t.card && !t.plan && ['out', 'back', 'cash'].includes(t.dir)) { const c = cards[via(t)] ??= { n: 0, e: 0, f: [], x: [], card: t.card }; c.n++; if (t.fc && t.amt) c.x.push(t); if (t.fc && !t.amt) c.f.push(t); else c.e += t.dir === 'back' ? -t.amt : t.amt; }
     const paid = {}; for (const t of M.cur) if (t.kind === 'cardpay' && t.bank) paid['كريدت ' + t.bank] = (paid['كريدت ' + t.bank] || 0) + t.amt;
     const ck = Object.keys(cards).sort((x, y) => (cards[x].card > cards[y].card) - (cards[x].card < cards[y].card) || cards[y].e - cards[x].e), owe = ck.filter(k => cards[k].card === 'credit');
     $('cardsec').hidden = !ck.length;
-    $('cardsay').textContent = `من ${dShort.format(M.start)}. ${owe.length ? 'الكريدت محسوب مصروف من يوم الشراء، ولما تسدّده السداد مش بيتحسب تاني.' : 'الديبت بيتخصم من حسابك على طول.'}`;
-    $('cards').innerHTML = ck.map(k => { const c = cards[k], x = add(c.f); return `<button class="row w" data-bank="${esc(k)}"><span class="ic">${ic('card')}</span><span class="n">${esc(k)}<small>${c.card === 'debit' ? 'اتخصم من حسابك' : 'هتسدّده للبنك'}${x ? '، ومعاهم ' + x : ''}${paid[k] ? '، سدّدت ' + n0(paid[k]) : ''}</small></span><span class="a">${n0(c.e)}</span></button>`; }).join('')
+    $('cardsay').textContent = `من ${dShort.format(M.start)}. ${owe.length ? `الكريدت محسوب مصروف من يوم الشراء${PL.length ? '، والمتقسّط بقسط الشهر بس' : ''}، ولما تسدّده السداد مش بيتحسب تاني.` : 'الديبت بيتخصم من حسابك على طول.'}`;
+    $('cards').innerHTML = ck.map(k => { const c = cards[k], x = add(c.f); return `<button class="row w" data-bank="${esc(k)}"><span class="ic">${ic('card')}</span><span class="n">${esc(k)}<small>${c.card === 'debit' ? 'اتخصم من حسابك' : 'هتسدّده للبنك'}${x ? '، ومعاهم ' + x : ''}${APP && c.x.length && add(c.x) ? '، منهم ' + add(c.x) + (c.x.some(t => t.est) ? ' بالتقدير' : '') : ''}${paid[k] ? '، سدّدت ' + n0(paid[k]) : ''}</small></span><span class="a">${n0(c.e)}</span></button>`; }).join('')
       + (owe.length > 1 ? `<div class="sum" style="margin:0">${s('كل الكريدت', n0(owe.reduce((v, k) => v + cards[k].e, 0)))}</div>` : '');
     const cs = Object.entries(T.cats).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...cs.map(e => Math.max(e[1], M.past.cats[e[0]] || 0)));
     $('ckey').hidden = !M.pastL.length;
     $('cats').innerHTML = cs.map(([c, v]) => { const p = M.past.cats[c] || 0; return `<button class="bar" data-cat="${c}"><span class="ic">${ic(c)}</span><span>${c === 'cash' ? 'كاش مش متسجل' : catName(c)}</span><span class="a">${n0(v)}</span><span class="track"><i style="width:${v / max * 100}%"></i>${p > 0 ? `<b style="inset-inline-start:calc(${p / max * 100}% - 3px)" title="الشهر اللي فات ${nf.format(p)}"></b>` : ''}</span></button>`; }).join('') || '<p class="none">أول مصروف تسجله هيظهر هنا.</p>';
     $('tip1').innerHTML = tips(M).slice(0, 2).map(tipH).join('') || '<p class="none">النصايح بتظهر بعد أول كام حركة.</p>';
     const open = M.coms.filter(c => !c.paid), took = M.once.filter(o => o.now && o.auto);
-    $('coms').innerHTML = open.map(comRow).join('') + took.map(o => `<div class="row w"><span class="ic">${ic(o.cat)}</span><span class="n">${esc(o.name)}<small>اتدفع، من حركة "${esc(o.hit.name)}" يوم ${dShort.format(o.hit.ts)}</small></span><button class="pill" data-not="${esc(o.id)}">مش هي</button></div>`).join('')
+    $('coms').innerHTML = M.acc.A.filter(a => a.miss).map(a => comRow({ card: a, id: a.id, name: a.name, miss: 1 })).join('') + open.map(comRow).join('') + took.map(o => `<div class="row w"><span class="ic">${ic(o.cat)}</span><span class="n">${esc(o.name)}<small>اتدفع، من حركة "${esc(o.hit.name)}" يوم ${dShort.format(o.hit.ts)}</small></span><button class="pill" data-not="${esc(o.id)}">مش هي</button></div>`).join('')
       || `<p class="none">${M.coms.length ? 'كل اللي عليك اتدفع.' : 'أي حاجة هتدفعها بعدين أو كل شهر، ضيفها هنا وهنشيل فلوسها من الأول.'}</p>`;
     $('last').innerHTML = M.l.slice(0, 5).map(row).join('') || '<p class="none">مفيش حركات لسه. دوس على + وسجّل أول واحدة.</p>';
+    const cr = APP && (PL.length || M.acc.A.some(a => a.kind === 'credit') || M.l.some(t => t.card === 'credit')); $('instsec').hidden = !cr;
+    if (cr) $('insts').innerHTML = PL.map(p => `<button class="row w" data-inst="${esc(p.id)}"><span class="ic">${ic(p.cat)}</span><span class="n">${esc(p.name)}<small>${p.next.length ? `${p.t ? `اتخصم ${p.done} من ${p.n}` : `فاضل ${p.next.length}`}، الجاي ${dShort.format(p.next[0].due)}` : 'خلص'}</small></span><span class="a">${n0(p.mon)}<small>كل شهر</small></span></button>`).join('') || '<p class="sub">قسّطت عملية؟ دوس عليها في الحركات واختار "قسّطتها". ولو عندك قسط شغال من قبل كده، ضيفه من هنا.</p>';
     chart();
   }
   if (tab === 'list') {
@@ -329,7 +411,7 @@ function draw() {
     const l = M.l.filter(t => (chip === 'all' || (chip === 'out' ? t.dir === 'out' : chip === 'in' ? t.dir === 'in' || t.dir === 'back' : chip === 'cash' ? t.dir === 'cash' || t.pay === 'cash' : chip === 'fx' ? !!t.fc : chip.startsWith('bank:') ? via(t) === chip.slice(5) : t.cat === chip)) && (!k || Reader.clean(t.name + ' ' + catName(t.cat) + ' ' + via(t) + ' ' + t.amt + (t.fc ? ' ' + money(t.fa, t.fc) : '')).toLowerCase().includes(k)));
     $('rows').innerHTML = byDay(l.slice(0, 250)) || '<p class="none">مفيش حركات بالاختيار ده.</p>';
   }
-  if (tab === 'tips') { $('mine').innerHTML = tips(M).map(tipH).join('') || '<p class="none">النصايح بتظهر بعد أول كام حركة.</p>'; $('gen').innerHTML = GEN.map(([k, h, p]) => tipH({ k, h, p })).join(''); }
+  if (tab === 'tips') { $('mine').innerHTML = tips(M).map(tipH).join('') || '<p class="none">النصايح بتظهر بعد أول كام حركة.</p>'; $('gen').innerHTML = GEN.filter(g => !(M.acc.A.some(a => a.kind === 'credit') && g[0] === 'fees')).map(([k, h, p]) => tipH({ k, h, p })).join(''); }
   if (tab === 'sms') { if (!$('samples').innerHTML) smsInit(); live(); }
   if (real && !watching && ready && bankState === 'off') connect();
 }
@@ -339,12 +421,14 @@ function accDraw(s) {
   const { A, on, money, saved, owed } = M.acc, c = !APP && mode() === 'real' && setup?.c; $('accsec').hidden = !APP && !c;
   if (!APP) { if (c) { $('acch').textContent = 'مصاريفي بقى أبلكيشن لوحده'; $('addacc').hidden = true; $('accsum').innerHTML = ''; $('accs').innerHTML = '<p class="sub">الرمز ده بيربط الأبلكيشن بحركاتك. الصقه في الأبلكيشن بس، وماتبعتوش لحد. وبعد ما تربطه، سجّل هناك مش هنا.</p><button class="go" id="copycode">انسخ رمز الربط</button>'; } return; }
   $('addacc').hidden = !A.length;
-  $('accs').innerHTML = A.map(a => `<button class="row w" data-acc="${esc(a.id)}"><span class="ic">${ic(accIc(a))}</span><span class="n">${esc(a.name)}<small>${a.kind === 'spend' ? '' : AK[a.kind] + '، '}${a.by === 'bank' ? 'من رسالة البنك' : 'كتبته'} ${day0(a.from) === day0(now()) ? 'النهارده' : 'يوم ' + dShort.format(a.from)}</small></span><span class="a">${n0(a.kind === 'credit' ? Math.max(0, -a.now) : a.now)}</span></button>`).join('')
+  $('accs').innerHTML = A.map(a => `<button class="row w" data-acc="${esc(a.id)}"><span class="ic">${ic(accIc(a))}</span><span class="n">${esc(a.name)}<small>${a.kind === 'credit' ? a.dueNow >= 1 ? `هتدفع ${n0(a.dueNow)} ${a.with !== 'day' ? a.later ? 'مع المرتب الجاي' : 'من المرتب اللي نزل' : (a.payday < day0(now()) ? 'وكان معادها ' : 'يوم ') + dShort.format(a.payday)}` : a.miss ? 'ناقص: هتدفع كام' : a.pay ? 'دفعتها خلصت' : 'مش عليك حاجة' : a.kind === 'spend' ? '' : AK[a.kind] + '، '}${a.kind === 'credit' ? '' : `${a.by === 'bank' ? 'من رسالة البنك' : 'كتبته'} ${day0(a.from) === day0(now()) ? 'النهارده' : 'يوم ' + dShort.format(a.from)}`}${a.kind === 'credit' ? '' : ''}${a.fut >= 1 ? `، منهم ${n0(a.fut)} أقساط جاية` : ''}${a.est >= 1 ? `، ومنهم ≈ ${n0(a.est)} تقدير` : ''}</small></span><span class="a">${n0(a.kind === 'credit' ? Math.max(0, -a.now) : a.now)}</span></button>`).join('')
     || '<p class="sub" style="font-size:15px">اكتب معاك كام في كل حساب مرة واحدة، والتطبيق يكمّل من رسايل البنك واللي بتسجله.</p><button class="go" data-newacc="spend">ضيف حساب بتصرف منه</button><div class="two"><button class="alt" data-newacc="save">مدخرات</button><button class="alt" data-newacc="credit">كريدت عليك</button></div>';
   const k = x => A.some(a => a.kind === x), free = A.some(a => a.kind === 'spend' && !a.on), seen = {};
   if (!free) for (const t of M.l) if (t.bal !== undefined && t.card === 'debit' && !A.some(a => a.kind === 'spend' && a.on === (t.bank || ''))) seen[t.bank || ''] ??= t;
   $('accs').innerHTML += Object.values(seen).map(t => `<div class="got"><p>رسالة الديبت بتقول إن في ${esc(onName('spend', t.bank || ''))} ${n2(t.bal)} جنيه.</p><button class="go" data-mkbal="${esc(t.id)}">ضيفه في اللي بصرف منه</button></div>`).join('') + (A.length && !on && !Object.keys(seen).length ? '<button class="go" data-newacc="spend">ضيف الحساب اللي بتصرف منه</button>' : '');
-  $('accsum').innerHTML = (on ? s('تقدر تصرف منهم', n0(money)) : '') + (k('save') ? s('مدخراتك، بعيد عن الصرف', n0(saved)) : '') + (k('credit') ? s('عليك على الكريدت', n0(owed)) : '');
+  const nocr = BANKS.find(b => M.l.some(t => t.card === 'credit' && t.bank === b && !t.inst) && !A.some(a => a.kind === 'credit' && a.on === b));
+  if (nocr && A.length) $('accs').innerHTML += `<div class="got"><p>فيه مشتريات على كريدت ${nocr}، ولسه ماكتبتش عليك كام.</p><button class="go" data-newacc="credit" data-on="${nocr}">اكتب اللي عليك</button></div>`;
+  $('accsum').innerHTML = (on ? s('تقدر تصرف منهم', n0(money), 1) : '') + (k('save') ? s('مدخراتك، بعيد عن الصرف', n0(saved), 0) : '') + (k('credit') ? s('إجمالي الكريدت، للعلم بس', n0(owed), 0) : '');
 }
 
 /* the money left, from salary (right) to salary (left) */
@@ -353,7 +437,7 @@ function chart() {
   const s = $('chart'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
   const span = Math.max(1, diff(M.start, M.end)), t = 34, b = H - 26, x = d => W - 8 - d / span * (W - 16);
   pts = []; const d0 = M.acc.on ? Math.min(M.at, Math.max(0, diff(M.start, Math.min(...M.acc.A.map(a => a.made))))) : 0; // real balances are known from the day they were typed
-  if (M.acc.on) for (let d = 0; d <= M.at; d++) pts.push(d < d0 ? 0 : M.cur.reduce((v, t) => t.ts < plus(M.start, d + 1) ? v : moves(t, M.acc.A).reduce((v, [a, n]) => a.kind === 'save' ? v : v - n, v), M.rest));
+  if (M.acc.on) for (let d = 0; d <= M.at; d++) pts.push(d < d0 ? 0 : M.cur.reduce((v, t) => t.ts < plus(M.start, d + 1) ? v : moves(t, M.acc.A).reduce((v, [a, n]) => a.kind === 'spend' ? v - n : v, v), M.rest));
   else for (let d = 0; d <= M.at; d++) { const c = tally(M.cur.filter(k => k.ts < plus(M.start, d + 1))); pts.push(c.inn - c.spent + M.once.filter(o => o.now && o.hit.ts < plus(M.start, d + 1)).reduce((s, o) => s + o.saved, 0)); }
   const max = Math.max(1, ...pts), y = v => b - Math.max(0, v) / max * (b - t);
   const step = pts.map((v, i) => i < d0 ? '' : i > d0 ? `H${x(i)}V${y(v)}` : `M${x(i)} ${b}V${y(v)}`).join('');
@@ -363,7 +447,7 @@ function chart() {
   geo = { d0, x, y, span, W, t, b };
   const tx = x(M.at), side = tx > 130, nx = side ? tx - 13 : Math.max(62, tx);
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  s.innerHTML = `<path d="M8 ${b}H${W - 8}" stroke="#fff" opacity=".35"/><path d="${step}V${b}Z" fill="#fff" opacity=".14"/><path d="${step}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${T0() ? `<path d="${f}" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="2 6" stroke-linecap="round"/>${dots}` : ''}<path d="M${tx} ${y(M.rest)}V${b}" stroke="#ffc43d" stroke-width="2"/><circle cx="${tx}" cy="${y(M.rest)}" r="8" fill="#ffc43d" stroke="var(--hero)" stroke-width="3"/>${APP && !T0() ? '' : `<text x="${nx}" y="${Math.max(16, y(M.rest) - 17)}" text-anchor="${side ? 'start' : 'middle'}" font-weight="700" stroke="var(--hero)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">باقي ${nf.format(M.rest)}</text>`}<text x="${W - 8}" y="${H - 6}" text-anchor="start">${M.sal.length ? 'المرتب ' : ''}${dShort.format(M.start)}</text><text x="8" y="${H - 6}" text-anchor="end">${dShort.format(M.end)}</text>${tx > 110 && tx < W - 130 ? `<text x="${tx}" y="${H - 6}" text-anchor="middle">النهارده</text>` : ''}<g id="hair"></g>`;
+  s.innerHTML = `<path d="M8 ${b}H${W - 8}" stroke="#fff" opacity=".35"/><path d="${step}V${b}Z" fill="#fff" opacity=".14"/><path d="${step}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>${T0() ? `<path d="${f}" fill="none" stroke="#fff" stroke-width="2.500" stroke-dasharray="2 6" stroke-linecap="round"/>${dots}` : ''}<path d="M${tx} ${y(M.rest)}V${b}" stroke="#ffc43d" stroke-width="2"/><circle cx="${tx}" cy="${y(M.rest)}" r="8" fill="#ffc43d" stroke="var(--hero)" stroke-width="3"/>${APP && !T0() ? '' : `<text x="${nx}" y="${Math.max(16, y(M.rest) - 17)}" text-anchor="${side ? 'start' : 'middle'}" font-weight="700" stroke="var(--hero)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">باقي ${nf.format(M.rest)}</text>`}<text x="${W - 8}" y="${H - 6}" text-anchor="start">${M.sal.length ? 'المرتب ' : ''}${dShort.format(M.start)}</text><text x="8" y="${H - 6}" text-anchor="end">${dShort.format(M.last)}</text>${tx > 110 && tx < W - 130 ? `<text x="${tx}" y="${H - 6}" text-anchor="middle">النهارده</text>` : ''}<g id="hair"></g>`;
 }
 const T0 = () => M.on;
 function hover(e) {
@@ -387,10 +471,10 @@ function sheet(t) {
   const isCash = E.dir === 'cash', same = t?.fc && M.l.find(x => x.fc === t.fc && x.amt && x.id !== t.id), old1 = same ? same.amt / same.fa : 0;
   $('sheet').innerHTML = `<div class="head"><h2>${t ? 'تعديل الحركة' : 'حركة جديدة'}</h2><button data-close>إقفال</button></div>
   ${t ? '' : `<label for="fast">اكتبها أو قولها من مايك الكيبورد</label><input id="fast" placeholder="مثلًا: بنزين 500" autocomplete="off" enterkeyhint="done">`}
-  <label for="amt">المبلغ بالجنيه</label><input id="amt" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(E.amt || '')}">${E.fc ? `<p class="sub" style="text-align:center">في رسالة البنك: ${esc(money(E.fa, E.fc))}</p>${old1 ? `<button class="alt" id="rate" data-v="${Math.round(E.fa * old1)}">بسعر آخر مرة: حوالي ${nf.format(E.fa * old1)} جنيه</button>` : ''}` : ''}
+  <label for="amt">${E.est ? 'اتخصمت بكام جنيه فعلًا' : 'المبلغ بالجنيه'}</label><input id="amt" class="amt num" inputmode="decimal" placeholder="${E.est ? '≈ ' + nf.format(E.amt) : 0}" autocomplete="off" value="${esc(E.est ? '' : E.amt || '')}">${E.est ? '<p class="sub" style="text-align:center">لو سبتها فاضية، هنفضل على التقدير.</p>' : ''}${E.fc ? `<p class="sub" style="text-align:center">في رسالة البنك: ${esc(money(E.fa, E.fc))}</p>${old1 ? `<button class="alt" id="rate" data-v="${Math.round(E.fa * old1)}">بسعر آخر مرة: حوالي ${nf.format(E.fa * old1)} جنيه</button>` : ''}` : ''}
   ${isCash ? '<p class="sub">سحب الكاش بيتحسب مصروف لحد ما تسجّل راح في إيه.</p>' : `<div class="seg" id="seg"></div><p style="margin:14px 0 8px" class="sub">راحت في إيه</p><div class="grid" id="grid"></div><div id="accp"></div>`}
   <div class="two"><div><label for="nm">المكان أو ملاحظة</label><input id="nm" value="${esc(E.name)}" maxlength="40" autocomplete="off"></div><div><label for="dt">اليوم، لو مش النهارده</label><input id="dt" type="date" max="${iso(now())}" value="${E.ts ? iso(E.ts) : ''}"></div></div>
-  <button class="go" id="save">${t ? 'احفظ التعديل' : 'سجّل'}</button>${t ? '<button class="alt red" id="del">امسح الحركة</button>' : ''}`;
+  <button class="go" id="save">${t ? 'احفظ التعديل' : 'سجّل'}</button>${t && canSplit(t) ? `<button class="alt" id="toinst">${t.plan ? 'عدّل التقسيط' : 'قسّطتها'}</button>` : ''}${t ? '<button class="alt red" id="del">امسح الحركة</button>' : ''}`;
   parts(); dlg.showModal(); if (!t) $('fast').focus();
 }
 function parts() {
@@ -405,14 +489,14 @@ function parts() {
 const num = s => { const v = parseFloat(Reader.clean(s).replace(/,/g, '')); return v > 0 && v < 1e9 ? Math.round(v * 100) / 100 : 0; };
 function saveSheet() {
   const amt = num($('amt').value), name = $('nm').value.trim(), dv = $('dt').value;
-  if (!amt) { $('amt').focus(); return toast('اكتب المبلغ الأول.'); }
+  if (!amt && !E.old?.est) { $('amt').focus(); return toast('اكتب المبلغ الأول.'); }
   const at = old => { if (!dv) return old || now(); if (old && iso(old) === dv) return old; const [y, m, d] = dv.split('-').map(Number), x = new Date(); x.setFullYear(y, m - 1, d); return x.getTime(); };
   if (!E.old) {
     const cat = E.cat || (E.dir === 'in' ? 'income' : 'other');
     addTx({ ts: at(), amt, name: name || catName(cat), cat, dir: cat === 'move' ? 'move' : E.dir, pay: E.dir === 'in' ? 'card' : E.pay, src: 'man', ...(E.ac ? { ac: E.ac } : {}), ...(cat === 'move' && E.to ? { to: E.to } : {}) }); dlg.close(); return;
   }
   const o = E.old, ch = { amt, name: name || o.name, ts: at(o.ts), cat: E.cat, dir: E.cat === 'move' ? 'move' : o.dir === 'move' ? 'out' : o.dir, ...(E.ac ? { ac: E.ac } : {}), ...(E.cat === 'move' && E.to ? { to: E.to } : o.to ? { to: '' } : {}) };
-  if (ch.ts === o.ts) delete ch.ts;
+  if (ch.ts === o.ts) delete ch.ts; if (!amt) delete ch.amt;
   const recat = E.cat !== o.cat, k = Reader.key(ch.name), prev = docs[idOf(o)], pc = docs['cfg-' + mode()], m = mode();
   put(idOf(o), old => over(o) ? { ...(old || {}), ...ch } : { ...old, ...ch });
   if (recat && k && !['سحب كاش', 'تحويل', 'مشتريات'].includes(ch.name)) setCfg(c => ({ rules: { ...c.rules, [k]: E.cat }, ...(E.cat === 'move' && E.to ? { tos: { ...(c.tos || {}), [k]: E.to } } : {}) }));
@@ -478,12 +562,55 @@ function payAsk(c) {
 }
 const payCom = (c, pay, ts) => addTx({ ts: ts || now(), amt: c.amt, name: c.name, cat: c.cat, dir: 'out', pay, src: 'man', cid: c.id });
 
+/* ---------- an installment plan: on a purchase that is already here, or one that was running before ---------- */
+const canSplit = t => APP && t.dir === 'out' && t.amt && (t.card === 'credit' || accOf(t, M.acc.A)?.kind === 'credit');
+let I = null;
+function split(p, t) {
+  t = t || p?.t || null; const has = b => M.acc.A.some(a => a.kind === 'credit' && a.on === b), on = p ? p.on : t ? t.bank || accOf(t, M.acc.A)?.on || '' : M.acc.A.find(a => a.kind === 'credit')?.on || 'CIB';
+  I = { p: p || null, t, on, has, add: p?.add || 0, own: !!p };
+  $('sheet').innerHTML = `<div class="head"><h2>${p ? 'تعديل التقسيط' : t ? 'تقسيط العملية' : 'قسط شغال'}</h2><button data-close>إقفال</button></div>
+  ${t ? `<p class="sub" style="font-size:15px">${esc(t.name)}، ${t.est ? '≈ ' : ''}${n2(t.amt)} جنيه</p>` : `<label for="in">الاسم</label><input id="in" maxlength="40" autocomplete="off" placeholder="مثلًا: موبايل" value="${esc(p ? p.name : '')}"><div class="strip" id="ion"></div>`}
+  <div class="two"><div><label for="im">${t ? 'على كام شهر' : 'فاضل كام قسط'}</label><input id="im" inputmode="numeric" autocomplete="off" value="${p ? p.n : ''}"></div><div><label for="ia">القسط في الشهر</label><input id="ia" inputmode="decimal" autocomplete="off" value="${p ? p.mon : ''}"></div>
+  <div><label for="id">${t ? 'أول قسط يوم' : 'القسط الجاي يوم'}</label><input id="id" type="date" value="${p ? iso(p.first) : t ? iso(monthsOn(t.ts, 1)) : ''}"></div>${t ? `<div><label for="if">مصاريف التقسيط، لو فيه</label><input id="if" inputmode="decimal" autocomplete="off" placeholder="0" value="${p?.fee || ''}"></div>` : `<div><label for="ic">تصنيفه</label><select id="ic">${Object.keys(OUT).map(c => `<option value="${c}"${(p ? p.cat : 'shop') === c ? ' selected' : ''}>${catName(c)}</option>`).join('')}</select></div>`}</div>
+  <div id="iadd"></div><p class="sub" id="ihow" aria-live="polite" style="margin-top:14px;font-size:15px"></p>
+  <button class="go" id="instgo">احفظ</button>${p ? `<button class="alt red" id="instrm">${t ? 'الغي التقسيط، واحسبها كلها مرة واحدة' : 'امسح القسط'}</button>` : ''}`;
+  splitParts(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
+function splitParts() {
+  if ($('ion')) $('ion').innerHTML = BANKS.map(b => `<button class="pill" data-ion="${b}" aria-pressed="${I.on === b}">${b}</button>`).join('');
+  $('iadd').innerHTML = I.t || I.p || !I.has(I.on) ? '' : `<p class="sub" style="margin:14px 0 8px">الرقم اللي كتبته "عليك" على كريدت ${I.on}، فيه باقي القسط ده؟</p><div class="seg" style="grid-template-columns:1fr 1fr">${[[0, 'أيوه، من ضمنه'], [1, 'لأ، زوّده عليه']].map(([v, l]) => `<button class="pill" data-iadd="${v}" aria-pressed="${I.add === v}">${l}</button>`).join('')}</div>`;
+  splitHow();
+}
+const splitVals = () => ({ n: Math.round(num($('im').value)), mon: num($('ia').value), first: $('id').value ? dayOf($('id').value) : 0, fee: $('if') ? num($('if').value) : 0 });
+function splitHow(e) {
+  if (I.t && e === 'im' && !I.own) { const n = Math.round(num($('im').value)); $('ia').value = n > 0 && n < 61 ? Math.round(I.t.amt / n * 100) / 100 : ''; } if (e === 'ia') I.own = true;
+  const v = splitVals(), h = $('ihow'); if (!v.n || !v.mon) { h.textContent = 'قسط الشهر بس هو اللي هيتحسب في صرفك، والباقي يفضل في اللي عليك للبنك.'; return; }
+  const sum = v.n * v.mon + v.fee, more = I.t ? sum - I.t.amt : 0;
+  h.innerHTML = `${I.t ? `هتدفع ${n0(sum)} في الآخر${more >= Math.max(1, v.n * .01) ? `، يعني ${n0(more)} فوق السعر` : '، من غير زيادة'}. ` : `فاضل ${n0(sum)}. `}كل شهر هيتحسب ${n2(v.mon)} في صرفك من غير ما تسجّله. والقسط بيبقى جزء من دفعة الكارت.`;
+}
+function saveSplit() {
+  const v = splitVals(), t = I.t, p = I.p, name = t ? t.name : $('in').value.trim(), m = mode();
+  if (!name) { $('in').focus(); return toast('اكتب اسمه، عشان تعرفه.'); }
+  if (v.n < (t ? 2 : 1) || v.n > 60) { $('im').focus(); return toast(t ? 'اكتب عدد الشهور، من 2 لـ 60.' : 'اكتب فاضل كام قسط.'); }
+  if (!v.mon) { $('ia').focus(); return toast('اكتب القسط في الشهر.'); }
+  if (!v.first) { $('id').focus(); return toast('اختار يوم القسط.'); }
+  if (t && v.mon * v.n < t.amt * .985) { $('ia').focus(); return toast('الأقساط دي مجموعها أقل من سعر العملية. راجع الرقمين.'); }
+  const id = p ? p.id : 'f-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), prev = docs[id];
+  put(id, old => ({ m, made: now(), ...(old || {}), inst: 1, name, cat: t ? t.cat : $('ic').value, on: I.on, n: v.n, mon: v.mon, first: v.first, ...(v.fee ? { fee: v.fee } : { fee: 0 }), ...(t ? { tx: p?.tx || t.id, base: t.amt } : I.add ? { add: 1 } : {}) }));
+  dlg.close(); toast(`تمام. ${nf2.format(v.mon)} كل شهر، من ${dShort.format(v.first)}.`, () => put(id, () => prev || null));
+}
+function rateSheet(c) {
+  $('sheet').innerHTML = `<div class="head"><h2>سعر ال${esc(CUR[c] || c)}</h2><button data-close>إقفال</button></div><label for="rv">بكام جنيه في البنك النهارده</label><input id="rv" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off"><p class="sub" style="text-align:center">عمولة البنك بنضيفها إحنا.</p><button class="go" id="rgo">احسب</button>`;
+  $('rgo').onclick = () => { const v = num($('rv').value); if (!v || v > 5e3) { $('rv').focus(); return toast('اكتب السعر الأول.'); } dlg.close(); addRates({ [c]: v }); }; dlg.showModal();
+}
+
 /* ---------- one account: its name, what it is for, and what is in it now ---------- */
 let N = null;
 const ONS = { spend: [...BANKS, 'cash', ''], save: [...BANKS, ''], credit: BANKS }, onName = (k, o) => k === 'spend' ? o === 'cash' ? 'كاش في إيدي' : o ? 'حساب ' + o : 'حساب تاني' : k === 'save' ? o ? 'مدخرات ' + o : 'مدخرات' : 'كريدت ' + o;
-function account(a, kind) {
-  N = { old: a || null, kind: a ? a.kind : kind || 'spend', on: a ? a.on : 'CIB', bal: a ? Math.round((a.kind === 'credit' ? Math.max(0, -a.now) : a.now) * 100) / 100 : '' };
+function account(a, kind, on) {
+  N = { with: a?.with || 'sal', old: a || null, kind: a ? a.kind : kind || 'spend', on: a ? a.on : on || 'CIB', bal: a ? Math.round((a.kind === 'credit' ? Math.max(0, -a.now) : a.now) * 100) / 100 : '' };
   $('sheet').innerHTML = `<div class="head"><h2>${a ? esc(a.name) : 'حساب جديد'}</h2><button data-close>إقفال</button></div>
+  <div id="due"><label for="ap">هدفع كام المرة دي</label><input id="ap" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(a?.dueNow >= 1 ? Math.round(a.dueNow * 100) / 100 : '')}"><div class="seg" id="awith" style="grid-template-columns:1fr 1fr;margin-top:12px"></div><div id="ayw"><label for="ay">يوم كام في الشهر</label><input id="ay" class="num" inputmode="numeric" placeholder="1 لـ 31" autocomplete="off" value="${a?.day || ''}"></div><p class="sub" id="aws" style="margin-top:8px"></p></div>
   <label for="ab" id="abl"></label><input id="ab" class="amt num" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(N.bal)}">
   <p class="sub" id="abs" style="text-align:center"></p>${a?.kind === 'credit' ? '' : `<div class="seg" id="akd" style="grid-template-columns:repeat(${a ? 2 : 3},1fr)"></div>`}<div class="strip" id="aon"></div>
   <label for="an">الاسم</label><input id="an" maxlength="30" autocomplete="off" value="${esc(a ? a.name : '')}"><button class="go" id="accgo">${a ? 'احفظ' : 'ضيفه'}</button>${a ? '<button class="alt red" id="accrm">شيل الحساب من هنا</button>' : ''}`;
@@ -491,19 +618,28 @@ function account(a, kind) {
 }
 function accParts() {
   if (!ONS[N.kind].includes(N.on)) N.on = ONS[N.kind][0];
-  $('abl').textContent = N.kind === 'credit' ? 'عليك كام للبنك دلوقتي' : N.kind === 'save' ? 'فيه كام دلوقتي' : 'معاك كام دلوقتي'; $('ab').setAttribute('aria-describedby', 'abs');
-  $('abs').textContent = N.kind === 'credit' ? 'اللي عليك، مش الحد المتاح في رسالة البنك.' : N.kind === 'save' ? 'مش بيدخل في رقم الصرف اليومي.' : N.on === 'cash' ? 'السحب من البنك بيزوّده، واللي بتسجله كاش بيتخصم منه.' : N.on ? 'لو رسالة الديبت فيها الرصيد، هيتظبط عليها لوحده.' : 'بيتحرك باللي بتسجله عليه بإيدك.';
+  $('due').hidden = N.kind !== 'credit'; $('ayw').hidden = N.with !== 'day';
+  $('awith').innerHTML = [['sal', 'مع المرتب'], ['day', 'يوم محدد']].map(([k, l]) => `<button class="pill" data-awith="${k}" aria-pressed="${N.with === k}">${l}</button>`).join('');
+  $('aws').textContent = N.with === 'day' ? 'هنشيلها من فلوسك لحد يوم الدفع.' : 'كل شهر هتتخصم من المرتب أول ما ينزل. عدّل المبلغ بس لما الكشف يتغيّر.';
+  $('abl').textContent = N.kind === 'credit' ? 'إجمالي اللي عليك، للعلم بس' : N.kind === 'save' ? 'فيه كام دلوقتي' : 'معاك كام دلوقتي'; $('ab').setAttribute('aria-describedby', 'abs');
+  $('abs').textContent = N.kind === 'credit' ? 'كل اللي عليك ومعاه باقي الأقساط، مش الحد المتاح في رسالة البنك.' : N.kind === 'save' ? 'مش بيدخل في رقم الصرف اليومي.' : N.on === 'cash' ? 'السحب من البنك بيزوّده، واللي بتسجله كاش بيتخصم منه.' : N.on ? 'لو رسالة الديبت فيها الرصيد، هيتظبط عليها لوحده.' : 'بيتحرك باللي بتسجله عليه بإيدك.';
   if ($('akd')) $('akd').innerHTML = Object.entries(AK).filter(([k]) => !N.old || k !== 'credit').map(([k, l]) => `<button class="pill" data-akind="${k}" aria-pressed="${N.kind === k}">${l}</button>`).join('');
   $('aon').innerHTML = N.old?.kind === 'credit' ? '' : ONS[N.kind].map(o => `<button class="pill" data-aon="${o}" aria-pressed="${N.on === o}">${o === 'cash' ? 'كاش' : o || 'غيرهم'}</button>`).join('');
   $('an').placeholder = onName(N.kind, N.on);
 }
+const nextDay = (y, from) => { const d = new Date(day0(from || now())), at = m => { const x = new Date(d.getFullYear(), d.getMonth() + m, 1); x.setDate(Math.min(y, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x.getTime(); }; return at(0) >= d.getTime() ? at(0) : at(1); };
 function saveAcc() {
   const raw = Reader.clean($('ab').value).replace(/,/g, '').trim(), bal = Math.round(parseFloat(raw) * 100) / 100, o = N.old, name = $('an').value.trim() || onName(N.kind, N.on), m = mode();
   if (!/^\d+(\.\d+)?$/.test(raw) && !(o && +raw === N.bal) || bal >= 1e9) { $('ab').focus(); return toast('اكتب الرقم الأول. لو مفيش حاجة اكتب 0.'); }
   if (N.kind !== 'save' && N.on) { const x = M.acc.A.find(a => a.kind === N.kind && a.on === N.on && a.id !== o?.id); if (x) return toast(`"${x.name}" متضاف. دوس عليه وعدّل رصيده.`); }
+  let due = {}; if (N.kind === 'credit') {
+    const v = num($('ap').value), y = Math.round(num($('ay').value)), was = o?.dueNow >= 1 ? Math.round(o.dueNow * 100) / 100 : 0;
+    if (v && N.with === 'day' && (y < 1 || y > 31)) { $('ay').focus(); return toast('اكتب يوم الدفع، من 1 لـ 31.'); }
+    if (v && (v !== was || N.with !== (o?.with || 'sal') || N.with === 'day' && y !== o.day)) due = { pay: v, with: N.with, ...(N.with === 'day' ? { day: y } : {}), payat: now() }; else if (!v && was) due = { pay: 0 };
+  }
   const id = o ? o.id : 'a-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), prev = docs[id];
-  put(id, old => ({ m, made: now(), ...(old || {}), kind: N.kind, on: N.on, name, ...(o && bal === N.bal ? {} : { bal, at: now(), by: 'me' }) }));
-  dlg.close(); toast(o ? 'اتظبط.' : `"${name}" اتضاف.`, () => put(id, () => prev || null));
+  put(id, old => ({ m, made: now(), ...(old || {}), kind: N.kind, on: N.on, name, ...(o && bal === N.bal ? {} : { bal, at: now(), by: 'me' }), ...due }));
+  dlg.close(); toast(due.pay ? due.with === 'day' ? `تمام، هنشيل ${nf2.format(due.pay)} ليوم ${due.day}.` : `تمام، ${nf2.format(due.pay)} هتتخصم مع المرتب.` : o ? 'اتظبط.' : `"${name}" اتضاف.`, () => put(id, () => prev || null));
 }
 
 /* ---------- settings and commitments ---------- */
@@ -511,6 +647,7 @@ function settings() {
   const C = cfg(), real = mode() === 'real';
   $('sheet').innerHTML = `<div class="head"><h2>الإعدادات</h2><button data-close>إقفال</button></div>
   <label for="sv">عايز تدّخر كام كل شهر</label><div class="two" style="grid-template-columns:minmax(0,1fr) 110px"><input id="sv" inputmode="numeric" value="${C.savings || ''}" placeholder="0"><button class="go" id="svgo" style="margin:0;min-height:48px">احفظ</button></div>
+  ${APP ? `<label for="pday">آخر يوم ممكن المرتب يتأخر له</label><div class="two" style="grid-template-columns:minmax(0,1fr) 110px"><input id="pday" inputmode="numeric" value="${C.paylast || ''}" placeholder="1 لـ 31"><button class="go" id="pdgo" style="margin:0;min-height:48px">احفظ</button></div>` : ''}
   <h2 style="margin-top:24px">التزامات كل شهر</h2><p class="sub">جمعية، أقساط، إيجار، فواتير ثابتة. بنشيل فلوسها قبل ما نقول لك تصرف كام.</p>
   <div>${C.commits.map(c => `<div class="row"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>يوم ${n0(c.day)} من الشهر، ${n0(c.amt)} جنيه</small></span><button class="pill" data-rmc="${esc(c.id)}">شيله</button></div>`).join('') || '<p class="sub" style="padding:12px 0">مفيش التزامات لسه.</p>'}</div>
   <label for="cn">التزام جديد</label><input id="cn" placeholder="الاسم" maxlength="40"><div class="two" style="margin-top:8px"><input id="ca" inputmode="numeric" placeholder="المبلغ" aria-label="المبلغ"><input id="cd" inputmode="numeric" placeholder="يوم كام في الشهر" aria-label="يوم كام في الشهر"></div>
@@ -566,7 +703,7 @@ const EX = [
  ['بنك مصر', () => `عميلنا العزيز، شكرًا لاستخدامكم بطاقة بنك مصر الائتمانية*****1234 تم خصم مبلغ EGP 55.50 في TEST RIDE بتاريخ ${stamp(0, '/', 1)}، الرصيد المتاح EGP 10000.25`],
  ['كود تأكيد', () => `Your OTP is 000000 for a purchase of EGP 285.50 at TALABAT. Do not share it with anyone.`],
  ['عملية مرفوضة', () => `تم رفض المعاملة بمبلغ EGP 900.00 على بطاقتك المنتهية بـ# 1234`]];
-const WHY = { secret: ['اترفضت: فيها كود أو كلمة سر', 'الرسالة دي مابتتسجلش ولا بيتحفظ منها أي حاجة.'], declined: ['اتجاهلت: العملية ماتمتش', 'مفيش فلوس اتخصمت.'], pending: ['اتجاهلت: ده طلب لسه ماتنفذش', 'هتتسجل لما رسالة التنفيذ توصل.'], statement: ['اتجاهلت: كشف حساب أو تقسيط', 'مش حركة جديدة.'], unknown: ['مش قادر أفهم الرسالة دي', 'ممكن تكون إعلان، أو شكل جديد محتاج يتضاف. سجّل الحركة بإيدك من زرار +.'] };
+const WHY = { secret: ['اترفضت: فيها كود أو كلمة سر', 'الرسالة دي مابتتسجلش ولا بيتحفظ منها أي حاجة.'], declined: ['اتجاهلت: العملية ماتمتش', 'مفيش فلوس اتخصمت.'], pending: ['اتجاهلت: ده طلب لسه ماتنفذش', 'هتتسجل لما رسالة التنفيذ توصل.'], statement: ['اتجاهلت: كشف حساب أو تقسيط', APP ? 'مش حركة جديدة. لو قسّطت عملية، دوس عليها في الحركات واختار "قسّطتها".' : 'مش حركة جديدة.'], unknown: ['مش قادر أفهم الرسالة دي', 'ممكن تكون إعلان، أو شكل جديد محتاج يتضاف. سجّل الحركة بإيدك من زرار +.'] };
 const KIND = { buy: 'شراء', atm: 'سحب كاش', out: 'تحويل طالع', in: 'تحويل داخل', salary: 'المرتب نزل', refund: 'مرتجع', fee: 'رسوم', cardpay: 'سداد الكارت، ومش هيتحسب مصروف مرتين' };
 let R = null;
 function smsInit() {
@@ -577,7 +714,7 @@ function smsInit() {
 function told(v, r, t) { const b = Reader.read(v, t - 911e5).ts; return b === r.ts ? 'min' : day0(b) === day0(r.ts) ? 'day' : ''; }
 function twin(r) {
   const s = r.cur === 'EGP' ? r : { ...r, fc: r.cur, fa: r.amt };
-  return M.l.find(t => sameSum(t, s) && (t.kind ? t.kind === r.kind : t.dir === r.dir) && (
+  return M.l.find(t => !t.inst && sameSum(t, s) && (t.kind ? t.kind === r.kind : t.dir === r.dir) && (
     t.src === 'man' ? t.pay === 'card' && Math.abs(t.ts - r.ts) < (r.at ? 1.5 : 7) * DAY
     : r.at === 'min' && Math.abs(t.ts - r.ts) < 9e4 || r.kind === 'salary' && day0(t.ts) === day0(r.ts)
     || Reader.key(t.name) === Reader.key(r.name) && (r.at ? day0(t.ts) === day0(r.ts) && (r.at === 'day' || Math.abs(t.ts - r.ts) < 6e5) : Math.abs(t.ts - r.ts) < 7 * DAY)));
@@ -612,7 +749,17 @@ document.addEventListener('click', e => {
   else if (d.cat) { tab = 'list'; chip = d.cat; draw(); scrollTo(0, 0); }
   else if (d.chipgo) { tab = 'list'; chip = d.chipgo; draw(); scrollTo(0, 0); }
   else if (d.chip) { chip = d.chip; draw(); }
-  else if (d.tx) { const t = M.l.find(t => t.id === d.tx); if (t) sheet(t); }
+  else if (d.tx) { const t = M.l.find(t => t.id === d.tx); if (t?.inst) split(t.inst); else if (t) sheet(t); }
+  else if (b.id === 'toinst') split(E.old.plan || null, E.old);
+  else if (d.inst) { const p = PL.find(p => p.id === d.inst); if (p) split(p); }
+  else if (b.id === 'addinst') split();
+  else if (d.ion) { I.on = d.ion; splitParts(); }
+  else if (d.iadd) { I.add = +d.iadd; splitParts(); }
+  else if (b.id === 'instgo') saveSplit();
+  else if (b.id === 'instrm') { const id = I.p.id, prev = docs[id]; put(id, () => null); dlg.close(); toast(I.t ? 'رجعت عملية عادية.' : 'اتمسح.', () => put(id, () => prev || null)); }
+  else if (d.setrate) rateSheet(d.setrate);
+  else if (d.same) { const t = M.l.find(t => t.id === d.same), x = M.l.find(t => t.id === d.x), i = idOf(t), j = idOf(x), pi = docs[i], pj = docs[j]; put(i, old => ({ ...(old || {}), amt: x.amt })); put(j, () => over(x) ? { del: true } : null); toast('بقوا عملية واحدة بالمبلغ الحقيقي.', () => { put(i, () => pi || null); put(j, () => pj || null); }); }
+  else if (d.notsame) { const t = M.l.find(t => t.id === d.notsame), i = idOf(t); put(i, old => ({ ...(old || {}), nope: [...(old?.nope || []), d.x] })); }
   else if ('close' in d) dlg.close();
   else if (d.seg === 'later') plan(null, { amt: $('amt').value, name: $('nm').value, cat: E.dir === 'in' ? '' : E.cat });
   else if (d.seg) { [E.dir, E.pay] = d.seg.split('|'); if (!catsFor(E.dir).includes(E.cat)) E.cat = ''; parts(); }
@@ -620,11 +767,13 @@ document.addEventListener('click', e => {
   else if (b.id === 'save') saveSheet();
   else if (b.id === 'rate') $('amt').value = d.v;
   else if (d.bank) { tab = 'list'; chip = 'bank:' + d.bank; draw(); scrollTo(0, 0); }
-  else if (b.id === 'del') { const o = E.old, id = idOf(o), prev = docs[id], half = o.mid && docs[o.mid]; put(id, () => over(o) ? { del: true } : null); if (half) put(o.mid, () => null); dlg.close(); toast('اتمسحت.', () => { put(id, () => prev || null); if (half) put(o.mid, () => half); }); }
+  else if (b.id === 'del') { const o = E.old, id = idOf(o), prev = docs[id], half = o.mid && docs[o.mid], pl = o.plan && docs[o.plan.id]; if (pl) put(o.plan.id, () => null); put(id, () => over(o) ? { del: true } : null); if (half) put(o.mid, () => null); dlg.close(); toast('اتمسحت.', () => { put(id, () => prev || null); if (half) put(o.mid, () => half); if (pl) put(o.plan.id, () => pl); }); }
   else if (d.pay) { const c = M.coms.find(c => c.id === d.pay); if (c) payAsk(c); }
   else if (d.acc) { const x = M.acc.A.find(a => a.id === d.acc); if (x) account(x); }
-  else if (d.newacc) account(null, d.newacc);
+  else if (d.paycard) { const a = M.acc.A.find(a => a.id === d.paycard); if (a) addTx({ ts: now(), amt: Math.round(a.dueNow * 100) / 100, name: 'سداد الكارت', cat: 'move', dir: 'move', pay: 'card', src: 'man', kind: 'cardpay', card: 'credit', bank: a.on }); }
+  else if (d.newacc) account(null, d.newacc, d.on);
   else if (b.id === 'addacc') account();
+  else if (d.awith) { N.with = d.awith; accParts(); }
   else if (d.akind) { N.kind = d.akind; accParts(); }
   else if ('aon' in d) { N.on = d.aon; accParts(); }
   else if (b.id === 'accgo') saveAcc();
@@ -641,6 +790,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'planrm') { const id = L.old.id, prev = docs[id]; put(id, () => null); dlg.close(); toast('اتمسح.', () => put(id, () => prev || null)); }
   else if (d.not) { const o = M.once.find(o => o.id === d.not), prev = docs[o.id]; put(o.id, x => ({ ...x, no: [...(x.no || []), o.hit.id] })); toast('رجع في اللي لسه هيتدفع.', () => put(o.id, () => prev)); }
   else if (b.id === 'svgo') { const v = num($('sv').value); setCfg(() => ({ savings: v })); dlg.close(); toast(v ? `هنشيل ${nf.format(v)} جنيه ادخار كل شهر.` : 'من غير مبلغ ادخار.'); }
+  else if (b.id === 'pdgo') { const v = Math.round(num($('pday').value)); if ($('pday').value.trim() && (v < 1 || v > 31)) return toast('اكتب اليوم من 1 لـ 31.'); setCfg(() => ({ paylast: v || 0 })); dlg.close(); toast(v ? `تمام، هنحسب لحد يوم ${v}.` : 'اتشال.'); }
   else if (b.id === 'cgo') { const a = num($('ca').value), day = Math.round(num($('cd').value)), name = $('cn').value.trim(); if (!name || !a || day < 1 || day > 31) return toast('اكتب الاسم والمبلغ واليوم من 1 لـ 31.'); const cat = $('cc').value; setCfg(c => ({ commits: [...c.commits, { id: 'c' + Date.now().toString(36), name, amt: a, day, cat }] })); settings(); toast(`"${name}" اتضاف.`); }
   else if (d.rmc) { const m = mode(), p = docs['cfg-' + m]; setCfg(c => ({ commits: c.commits.filter(x => x.id !== d.rmc) })); settings(); toast('اتشال.', () => { put('cfg-' + m, () => p || null); if (dlg.open) settings(); }); }
   else if (b.id === 'swap') { const v = mode() === 'real' ? 'demo' : 'real'; $('msg').value = $('got').innerHTML = ''; R = null; put('mode', () => ({ v })); dlg.close(); tab = 'home'; draw(); scrollTo(0, 0); }
@@ -663,9 +813,10 @@ document.addEventListener('input', e => {
   if (i === 'q') { q = e.target.value; draw(); }
   else if (i === 'msg') parseMsg();
   else if (i === 'pa' || i === 'pd') how();
+  else if (['im', 'ia', 'if', 'id'].includes(i) && I && $('ihow')) splitHow(i);
   else if (i === 'fast') { const r = Reader.quick(e.target.value); if (r) { $('amt').value = r.amt; $('nm').value = r.name; const rule = cfg().rules[Reader.key(r.name)]; const c = rule || r.cat; if (sameSide(c, E.dir)) { E.cat = c; parts(); } } }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['fast', 'amt', 'nm'].includes(e.target.id)) { e.preventDefault(); saveSheet(); } else if (e.key === 'Enter' && ['pa', 'pn', 'pm'].includes(e.target.id)) { e.preventDefault(); savePlan(); } else if (e.key === 'Enter' && ['ab', 'an'].includes(e.target.id)) { e.preventDefault(); saveAcc(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['fast', 'amt', 'nm'].includes(e.target.id)) { e.preventDefault(); saveSheet(); } else if (e.key === 'Enter' && ['pa', 'pn', 'pm'].includes(e.target.id)) { e.preventDefault(); savePlan(); } else if (e.key === 'Enter' && ['ab', 'an', 'ap', 'ay'].includes(e.target.id)) { e.preventDefault(); saveAcc(); } });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 // Coming back to the page, from the Home Screen too, reads the bank movements again right away.
 const back = () => { if (document.hidden) return; draw(); if (watching && mcp && now() - readAt > 5e4) mcp.invalidate?.(GS)?.catch?.(() => {}); };
