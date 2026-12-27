@@ -307,8 +307,8 @@ function danger(kind,src,t,i){      /* src: {source: hourly values}. An hour cou
   let hrs=[];for(let k=i;k<=last;k++){const H=has(k);if(H.length&&2*H.filter(m=>hit(m,k)).length>=H.length)hrs.push(k)}
   if(!hrs.includes(pk)){for(let k=i;k<=last;k++)if((k===pk||hit(pm,k))&&!hrs.includes(k))hrs.push(k);hrs.sort((a,b)=>a-b)}
   const runs=[];for(const k of hrs){const r=runs[runs.length-1];if(r&&k-r[1]<=JOIN+1){r[2]=r[2]||k-r[1]>1;r[1]=k}else if(k<i+HZ)runs.push([k,k,false])}
-  {const [a,b]=runs.find(([a,b])=>a<=pk&&pk<=b),x=src[pm],p=x[pk];let n=0;for(let k=a;k<=b;k++)if(x[k]!=null&&(kind==='fog'?x[k]<=p*1.02:x[k]>=p*.98))n++;
-    d.flat=n*2>b-a+1}   /* most of the spell is as bad as its worst hour: no clear peak */
+  {const [a,b]=runs.find(([a,b])=>a<=pk&&pk<=b),x=src[pm],p=x[pk];let n=0;for(let k=a;k<=b;k++)if(x[k]===p)n++;
+    d.flat=n*2>b-a+1}   /* most of the spell is exactly as bad as its worst hour: no clear peak */
   const point=kind==='fog'||kind==='dust';   /* rain and gusts are given for the hour before the stamp */
   d.spells=runs.map(([a,b,gaps])=>({from:addH(t[a],point?0:-1),to:b===last?t[b]:point?addH(t[b],1):addH(t[Math.max(b,i+1)],0),gaps,open:b===last,main:a<=pk&&pk<=b,soon:a<i+24}));
   return d;
@@ -644,7 +644,7 @@ function causeLine(h,i,n){
 function dirty(t,v,k,i){
   const go=(k,w)=>{for(;;){let x=k+w,n=0;while(n<=JOIN&&!(x>=i&&x<t.length&&v[x]>150)){x+=w;n++}if(n>JOIN)return k;k=x}},a=go(k,-1),b=go(k,1);
   let last=0;v.forEach((x,k)=>{if(x!=null)last=k});
-  let near=0;for(let j=a;j<=b;j++)if(v[j]>=v[k]*.98)near++;const q={from:t[a],to:b>=last?t[b]:t[b+1],open:b>=last,main:true};
+  let near=0;for(let j=a;j<=b;j++)if(v[j]===v[k])near++;const q={from:t[a],to:b>=last?t[b]:t[b+1],open:b>=last,main:true};
   return EN?'Unhealthy '+span(q)+', worst around '+when(t[k])+'.':tell('تلوث عالي',{spells:[q],peak:t[k],flat:near*2>b-a+1})+'.';
 }
 function airQ(aq){
