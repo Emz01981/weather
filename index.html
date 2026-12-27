@@ -821,7 +821,7 @@ document.querySelector('details.more').addEventListener('toggle',chart);
 
 /* ---------- loading. Nothing waits for anything else: the page draws with the first good forecast and is redrawn as the rest come in ---------- */
 let SEQ=0,FAILED=false,BEGAN=0;
-const SOURCES=()=>({F:[F,12],MU:[MU,12],A:[A,8],NO:[NO,8],OB:[OB,8],SAT:[SAT(),8],ST:[ST,8],P1:[obAt('HECP'),8],P2:[obAt('HESX'),8]});   /* address, and how many seconds it gets */
+const SOURCES=fresh=>({F:[F,12],MU:[MU,12],A:[A,8],NO:[NO,8],OB:[OB,8],SAT:[SAT(),8],...(fresh?{}:{ST:[ST,8]}),P1:[obAt('HECP'),8],P2:[obAt('HESX'),8]});   /* address, and how many seconds it gets */
 function get(u,sec){            /* the answer, or null if it fails or is too slow. Never throws, never hangs. */
   const c=window.AbortController?new AbortController():null;
   return Promise.race([Promise.resolve().then(()=>fetch(u,c?{signal:c.signal}:undefined)).then(r=>r.ok?r.json():null).catch(()=>null),
@@ -838,18 +838,19 @@ function extras(G,was){         /* what was measured, and MET Norway. What has n
   try{if(G.SAT){const h=G.SAT.hourly;h.time.forEach((t,k)=>{const v=h.shortwave_radiation[k],m=h.terrestrial_radiation[k];if(v!=null&&m>=250)ex.sat={t,k:v/m}})}}catch(e){}
   for(const k of ['OB','P1','P2'])try{const j=G[k],o=j&&j.last_ob;if(o&&o['airtemp[F]']!=null&&o['windspeed[kt]']!=null)ex.pt[j.id||'HECA']={at:o.utc_valid,T:(o['airtemp[F]']-32)/1.8,w:o['windspeed[kt]']*1.852}}catch(e){}
   try{if(Array.isArray(G.ST)&&G.ST.length===NEAR.length+1){const mids=(h,v)=>h.time.map((_,k)=>middle(MD.map(m=>(h[v+'_'+m[0]]||[])[k])));
-    ex.st={home:(h=>({t:h.time,w:mids(h,'wind_speed_10m'),d:h.time.map((_,k)=>meanDir(MD.map(m=>(h['wind_direction_10m_'+m[0]]||[])[k])))}))(G.ST[0].hourly)};
+    ex.st={got:Date.now(),home:(h=>({t:h.time,w:mids(h,'wind_speed_10m'),d:h.time.map((_,k)=>meanDir(MD.map(m=>(h['wind_direction_10m_'+m[0]]||[])[k])))}))(G.ST[0].hourly)};
     NEAR.forEach((q,n)=>{const h=G.ST[n+1].hourly;ex.st[q[0]]={t:h.time,T:h.temperature_2m_best_match,w:mids(h,'wind_speed_10m')}})}}catch(e){}
   return ex;
 }
 function load(){
-  const me=++SEQ,G={},old=LAST,S=SOURCES(),t0=BEGAN=Date.now();let left=Object.keys(S).length,tick=0,kept=0;
+  const me=++SEQ,G={},old=LAST,t0=BEGAN=Date.now(),S=SOURCES(old&&old.ex&&old.ex.st&&t0-old.ex.st.got<27e5);   /* the airports' forecast is the heaviest request: once in 45 minutes is enough */
+  let left=Object.keys(S).length,tick=0,kept=0;
   const age=old?t0-old.ts:1/0;$('ref').classList.add('spin');
   const draw=()=>{
     tick=0;if(me!==SEQ)return;const end=!left;let bad=false;
     try{
       const ok=!!(G.F&&G.F.hourly&&G.F.current&&G.F.daily);let w=ok?G.F:null,ts=t0;
-      if(!w&&G.NO&&(!old||(age>36e5&&'F' in G)))try{w=fromNorway(G.NO)}catch(e){}
+      if(!w&&G.NO&&(!old||(('F' in G)&&(age>36e5||old.w.backup))))try{w=fromNorway(G.NO)}catch(e){}
       bad=end&&!w;if(!w&&old){w=old.w;ts=old.ts}
       if(w){
         const mu=G.MU&&G.MU.hourly?G.MU:null,mw=mu||(old&&(age<3*36e5||w===old.w)&&old.mw)||null,ex=extras(G,old&&old.ex||{});
