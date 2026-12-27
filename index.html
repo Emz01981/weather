@@ -127,12 +127,13 @@ button{font:inherit;color:inherit}
 <style>
 .hrs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;scrollbar-width:none}
 .hrs::-webkit-scrollbar{display:none}
-.hc{flex:0 0 72px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 4px;text-align:center;display:grid;gap:6px;justify-items:center}
+.hc{flex:0 0 76px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 4px;text-align:center;display:grid;gap:6px;justify-items:center}
 .hc.now{background:#1b4a60;border-color:#2f6a85}
 .hc .t{font-size:13px;color:var(--mute);white-space:nowrap}
 .hc.now .t{color:var(--ink);font-weight:600}
 .hc svg{width:34px;height:34px}
 .hc .d{font-size:18px;font-weight:600}
+.hc .f{font-size:12px;color:var(--mute);white-space:nowrap}.hc .f b{font-weight:600;color:var(--ink)}
 .hc .p{font-size:12px;color:var(--rain);font-weight:600;min-height:18px;display:flex;align-items:center;gap:2px}
 .hc .p svg{width:11px;height:11px}
 </style>
@@ -149,6 +150,18 @@ button{font:inherit;color:inherit}
 .r[data-l="2"]{border-color:var(--bad);background:#3a1f27}.r[data-l="2"] .lv i{background:var(--bad)}
 .r .x{font-size:13px;color:var(--mute);line-height:1.45}
 </style>
+<style>
+.ws{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:2px 14px;align-items:center}
+.ws>*{grid-column:1}.ws .cmp{grid-column:2;grid-row:1/4;width:64px;height:64px}
+.r .big{font-size:24px;font-weight:700;line-height:1.35}
+.r .big small{font-size:15px;font-weight:600}
+.r .big i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:8px;vertical-align:3px}
+.sr{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;align-items:baseline;font-size:15px;color:var(--mute);line-height:1.7}
+.sr b{color:var(--ink);font-weight:600;white-space:nowrap}
+</style>
+<h2 data-k="wsh" id="wsh">الرياح والشمس</h2>
+<section class="rk" id="ws"></section>
+
 <h2 data-k="rkh">الخطر في اليومين الجايين</h2>
 <section class="rk" id="rk"></section>
 
@@ -229,26 +242,33 @@ details.more[open] summary::after{content:"−"}
     <h3 data-k="s3">كمية المطر والرؤية ساعة بساعة</h3>
     <div class="fig"><svg id="ch"></svg></div>
     <div class="key" data-k="key"><span><i style="background:#5bb8f0"></i>مطر، متوسط المصادر (مم/ساعة)</span><span><i style="background:#cfdde3;height:3px"></i>الرؤية (كم)</span><span><i style="background:var(--warn);opacity:.35"></i>شبورة</span></div>
+    <h3 data-k="s6">الحرارة والرياح و"تحسّها" بتتحسب إزاي</h3>
+    <p data-k="s7">بنقارن التوقع بقياس 3 مطارات حوالينا: القاهرة والعاصمة وسفنكس، ولو طلع بعيد عنهم بنظبطه. "تحسّها" بتحسب الحرارة والرطوبة والرياح مع بعض، عشان الهوا بيخلّي الجو أبرد من الرقم.</p>
+    <p id="tq"></p>
     <h3 data-k="s4">إزاي بنحدد الخطر</h3>
     <p data-k="s5">مطر خفيف: أقل من 2.5 مم في الساعة. مطر جامد: 5 مم أو أكتر في 3 ساعات. مطر ممكن يغرّق الشوارع: 15 مم أو أكتر في يوم. شبورة: الرؤية أقل من كيلو. رياح قوية: سرعتها توصل 50 كم في الساعة أو أكتر.</p>
   </div>
 </details>
-<p class="foot" data-k="foot">التجمع الخامس، القاهرة الجديدة. القياس الفعلي: تقرير مطار القاهرة كل نص ساعة عن طريق <a href="https://mesonet.agron.iastate.edu">Iowa State</a>، والقمر الصناعي الأوروبي. التوقعات: 9 نماذج عالمية عن طريق <a href="https://open-meteo.com">Open-Meteo</a> (الأوروبي العادي وبالذكاء الاصطناعي، والأمريكي والألماني والبريطاني والفرنسي والكندي والياباني والصيني)، و<a href="https://www.met.no">الأرصاد النرويجية</a>. دي توقعات مش تحذير رسمي، ولو الجو شديد تابع بيانات الهيئة العامة للأرصاد الجوية.</p>
+<p class="foot" data-k="foot">التجمع الخامس، القاهرة الجديدة. القياس الفعلي: تقارير مطارات القاهرة والعاصمة وسفنكس عن طريق <a href="https://mesonet.agron.iastate.edu">Iowa State</a>، والقمر الصناعي الأوروبي. التوقعات: 9 نماذج عالمية عن طريق <a href="https://open-meteo.com">Open-Meteo</a> (الأوروبي العادي وبالذكاء الاصطناعي، والأمريكي والألماني والبريطاني والفرنسي والكندي والياباني والصيني)، و<a href="https://www.met.no">الأرصاد النرويجية</a>. دي توقعات مش تحذير رسمي، ولو الجو شديد تابع بيانات الهيئة العامة للأرصاد الجوية.</p>
 </div>
 
 <script>
 {
 const LAT=30.01,LON=31.43,TZ='Africa/Cairo';
 const F='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=7'
- +'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
- +'&hourly=temperature_2m,precipitation,precipitation_probability,visibility,wind_gusts_10m,weather_code,is_day'
- +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
+ +'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day'
+ +'&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,weather_code,is_day'
+ +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max';
 const A='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=3&hourly=dust,pm10,pm2_5,us_aqi,us_aqi_ozone';
 const MD=[['ecmwf_ifs025','الأوروبي','ECMWF','European'],['gfs_seamless','الأمريكي','GFS','American'],['icon_seamless','الألماني','ICON','German'],['ukmo_seamless','البريطاني','UKMO','British'],['meteofrance_seamless','الفرنسي','Météo-France','French'],['gem_seamless','الكندي','GEM','Canadian'],['jma_seamless','الياباني','JMA','Japanese'],['ecmwf_aifs025_single','الأوروبي بالذكاء الاصطناعي','ECMWF AIFS','European AI'],['cma_grapes_global','الصيني','CMA','Chinese']];
 /* fog: only these say anything useful about visibility here. "metno" is the European model read by MET Norway */
 const FOGS=['icon_seamless','gfs_seamless','ukmo_seamless','metno'],FOGGY=900;
 const NO='https://api.met.no/weatherapi/locationforecast/2.0/complete?lat='+LAT+'&lon='+LON;
 const OB='https://mesonet.agron.iastate.edu/json/current.py?station=HECA&network=EG__ASOS';   /* Cairo airport's own report, measured every half hour */
+/* The three airports around home that report their own temperature and wind, and what the same forecasts say for each of them:
+   the difference shows how far off the forecast for home is right now. */
+const NEAR=[['HECA',30.1114,31.4139],['HECP',30.0644,31.8376],['HESX',30.1097,30.8944]],obAt=q=>OB.replace('HECA',q);
+const ST='https://api.open-meteo.com/v1/forecast?latitude='+[LAT,...NEAR.map(q=>q[1])].join(',')+'&longitude='+[LON,...NEAR.map(q=>q[2])].join(',')+'&timezone=Africa%2FCairo&past_hours=3&forecast_hours=26&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&models=best_match,'+MD.map(m=>m[0]).join(',');
 const SAT=()=>'https://satellite-api.open-meteo.com/v1/archive?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&start_date='+nowKey().slice(0,10)+'&end_date='+nowKey().slice(0,10)+'&hourly=shortwave_radiation,terrestrial_radiation&models=satellite_radiation_seamless';
 const MU='https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&timezone=Africa%2FCairo&forecast_days=7&hourly=precipitation,visibility,wind_gusts_10m,weather_code&models='+MD.map(m=>m[0]).join(',');
 const $=id=>document.getElementById(id);
@@ -451,16 +471,44 @@ function measured(w,a,n){
   else if(n.code<=3&&Math.abs(n.code-skyAt(w,nk))>=2)s+=T(' أغلب التوقعات كانت بتقول '+wc(skyAt(w,nk))+'، فمشينا على القياس.',' Most forecasts say '+wc(skyAt(w,nk)).toLowerCase()+', so we go by the measurement.');
   return s;
 }
+/* ---------- the temperature, the wind and how it feels ----------
+   One forecast was too cool on dry windy evenings, and its wind too weak (5 km/h on average over two weeks), so it felt warmer here than outside.
+   Wind: the middle of all the sources, moved half way to what the airports measure. Temperature: moved only when all the airports agree it is off, by 0.7 of the
+   smallest difference. Both fade with the hours, the way the errors do (0.7 left after an hour). Tried on two weeks of reports, each airport judged from the others.
+   Feels like: Steadman, as the Australian weather bureau publishes it, with the full wind at 10 m. Open-Meteo weakens the wind to 0.748 first; its sun part is kept. */
+const middle=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);const n=a.length;return n?(a[(n-1)>>1]+a[n>>1])/2:null};
+const meanDir=a=>{let x=0,y=0,n=0;for(const v of a)if(v!=null){x+=Math.sin(v*Math.PI/180);y+=Math.cos(v*Math.PI/180);n++}return n&&Math.hypot(x,y)>.2*n?(Math.atan2(x,y)*180/Math.PI+360)%360:null};
+const localMin=d=>new Date(d).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,16);
+const atTime=(t,v,s)=>{if(!t||!v)return null;const x=(Date.parse(s+':00Z')-Date.parse(t[0]+':00Z'))/36e5,k=Math.floor(x),a=v[k],b=v[k+1];return a==null?null:x===k?a:b==null?null:a+(b-a)*(x-k)};
+function felt(w,aged){
+  const h=w.hourly,c=w.current,i=Math.max(0,h.time.indexOf(nowKey())),now=localMin(Date.now()),st=EX.st,eT=[],eW=[];
+  if(st)for(const [q] of NEAR){const o=(EX.pt||{})[q],s=st[q],age=o?(Date.now()-Date.parse(o.at))/6e4:1/0;if(!s||!(age>=-10&&age<=100))continue;
+    const at=localMin(o.at),T=atTime(s.t,s.T,at),W=atTime(s.t,s.w,at);if(T!=null)eT.push(o.T-T);if(W!=null)eW.push(o.w-W)}
+  const same=eT.length>1&&(eT.every(x=>x>0)||eT.every(x=>x<0)),dT=same?Math.max(-4,Math.min(4,.7*eT.reduce((a,b)=>Math.abs(b)<Math.abs(a)?b:a))):0,dW=eW.length>1?.5*eW.reduce((a,b)=>a+b,0)/eW.length:0;
+  const one=(T,app,w0,W,D,fade)=>{const T2=T+dT*fade,wd=W==null?w0:Math.max(0,W+dW*fade);return {T:T2,wind:wd??null,dir:D??null,feel:app==null||w0==null?null:app+dT*fade-.7*(wd-.748*w0)/3.6}};
+  const H=(v,k)=>h[v]?h[v][k]:null,homeW=s=>st?atTime(st.home.t,st.home.w,s):null,homeD=s=>{const k=st?st.home.t.indexOf(s):-1;return k<0?null:st.home.d[k]};
+  const at=k=>one(h.temperature_2m[k],H('apparent_temperature',k),H('wind_speed_10m',k),homeW(h.time[k]),homeD(h.time[k])??H('wind_direction_10m',k),.7**Math.max(0,k-i));
+  const N=aged?at(i):one(c.temperature_2m,c.apparent_temperature,c.wind_speed_10m,homeW(now),homeD(nowKey())??c.wind_direction_10m,1);
+  return {now:N,at:k=>k===i?N:at(k),raw:aged?h.temperature_2m[i]:c.temperature_2m,n:eT.length,dT};
+}
+/* sunrise and sunset by the sun's position, for when no source sent them */
+function sunTimes(day){
+  const n=Math.floor((Date.parse(day+'T00:00Z')-Date.UTC(+day.slice(0,4),0,0))/864e5),R=Math.PI/180,g=2*Math.PI/365*(n-1+.5);
+  const eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g)),de=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
+  const ha=Math.acos(Math.cos(90.833*R)/(Math.cos(LAT*R)*Math.cos(de))-Math.tan(LAT*R)*Math.tan(de))/R,m0=Date.parse(day+'T00:00Z');
+  return [1,-1].map(s=>localMin(m0+Math.round(720-4*(LON+s*ha)-eq)*6e4));
+}
 /* If Open-Meteo is down: the same shape of data from MET Norway alone */
 function fromNorway(j){
   const S=j.properties.timeseries,t0=nowKey().slice(0,10)+'T00:00',t=Array.from({length:168},(_,k)=>addH(t0,k)),at=x=>new Date(x).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,13)+':00';
   const R=S.map(x=>({t:at(x.time),d:x.data.instant.details,n:x.data.next_1_hours||x.data.next_6_hours||x.data.next_12_hours,six:!x.data.next_1_hours}));
   const sym=c=>{c=c||'';return /thunder/.test(c)?95:/fog/.test(c)?45:/heavyrain/.test(c)?65:/lightrain/.test(c)?61:/rain|sleet|snow/.test(c)?63:/^cloudy/.test(c)?3:/partly/.test(c)?2:/fair/.test(c)?1:0};
   const H=t.map(x=>{let r=R[0];for(const q of R)if(q.t<=x)r=q;const c=r.n&&r.n.summary?r.n.summary.symbol_code:'',p=r.n&&r.n.details&&r.n.details.precipitation_amount||0,h=+x.slice(11,13);
-    return {T:r.d.air_temperature,p:x<R[0].t?0:r.six?p/6:p,c:sym(c),f:r.d.fog_area_fraction,day:h>=7&&h<17?1:0,rh:r.d.relative_humidity,w:r.d.wind_speed*3.6}});
+    return {T:r.d.air_temperature,p:x<R[0].t?0:r.six?p/6:p,c:sym(c),f:r.d.fog_area_fraction,day:h>=7&&h<17?1:0,rh:r.d.relative_humidity,w:r.d.wind_speed*3.6,dir:r.d.wind_from_direction,uv:x<R[0].t?null:r.d.ultraviolet_index_clear_sky,
+      a:r.d.air_temperature+.348*r.d.relative_humidity/100*6.105*Math.exp(17.27*r.d.air_temperature/(237.7+r.d.air_temperature))-.7*.748*r.d.wind_speed-4.25}});
   const D=Array.from({length:7},(_,k)=>H.slice(k*24,k*24+24)),n=H[t.indexOf(nowKey())];
-  return {backup:true,current:{temperature_2m:n.T,apparent_temperature:n.T,relative_humidity_2m:n.rh,weather_code:n.c,wind_speed_10m:n.w,is_day:n.day},
-    hourly:{time:t,temperature_2m:H.map(x=>x.T),precipitation:H.map(x=>x.p),precipitation_probability:H.map(x=>x.p>=.1?100:0),visibility:H.map(x=>x.f==null?null:x.f>=50?FOGGY:20000),wind_gusts_10m:H.map(()=>null),weather_code:H.map(x=>x.c),is_day:H.map(x=>x.day)},
+  return {backup:true,current:{temperature_2m:n.T,apparent_temperature:n.a,relative_humidity_2m:n.rh,weather_code:n.c,wind_speed_10m:n.w,wind_direction_10m:n.dir,is_day:n.day},
+    hourly:{time:t,temperature_2m:H.map(x=>x.T),apparent_temperature:H.map(x=>x.a),wind_speed_10m:H.map(x=>x.w),wind_direction_10m:H.map(x=>x.dir),uv_index:H.map(x=>x.uv??null),precipitation:H.map(x=>x.p),precipitation_probability:H.map(x=>x.p>=.1?100:0),visibility:H.map(x=>x.f==null?null:x.f>=50?FOGGY:20000),wind_gusts_10m:H.map(()=>null),weather_code:H.map(x=>x.c),is_day:H.map(x=>x.day)},
     daily:{time:D.map((_,k)=>t[k*24].slice(0,10)),weather_code:D.map(d=>mid(d.slice(8,18).map(x=>x.c))),temperature_2m_max:D.map(d=>Math.max(...d.map(x=>x.T))),temperature_2m_min:D.map(d=>Math.min(...d.map(x=>x.T))),precipitation_sum:D.map(d=>d.reduce((q,x)=>q+x.p,0)),precipitation_probability_max:D.map(d=>d.some(x=>x.p>=.1)?100:0)}};
 }
 
@@ -545,6 +593,32 @@ function scene(w,a,now){
   $('scene').innerHTML=s;
 }
 
+const DIRS=[['الشمال','the north'],['الشمال الشرقي','the north-east'],['الشرق','the east'],['الجنوب الشرقي','the south-east'],['الجنوب','the south'],['الجنوب الغربي','the south-west'],['الغرب','the west'],['الشمال الغربي','the north-west']];
+const UVL=[[2,'ضعيفة','Low','#7fd1c7'],[5,'متوسطة','Moderate','#ffd166'],[7,'عالية','High','#f2a33a'],[10,'عالية جدًا','Very high','#ff5a5f'],[99,'خطيرة','Extreme','#c77dff']];
+const mins=(t,p)=>{const h=+t.slice(11,13);return '<span class="num">'+(h%12||12)+':'+t.slice(14,16)+'</span> '+(EN?(h<12?'AM':'PM'):p)};
+function windSun(w,FL,i){       /* the wind in numbers, sunrise and sunset, and how strong the sun is */
+  const h=w.hourly,N=FL.now,out=[],now=localMin(Date.now());
+  if(N.wind!=null){
+    const v=Math.round(N.wind),D=N.dir==null?null:DIRS[Math.round(N.dir/45)%8],g=middle(srcs().map(m=>((MW&&MW.hourly||{})['wind_gusts_10m_'+m[0]]||[])[MW.hourly.time.indexOf(nowKey())]))??h.wind_gusts_10m[i];
+    const word=v<6?T('الهوا ساكن','Calm'):v<20?T('هوا خفيف','Light breeze'):v<30?T('هوا متوسط','Moderate breeze'):v<40?T('الهوا شديد شوية','Breezy'):v<62?T('الهوا قوي','Strong wind'):T('الهوا شديد جدًا','Very strong wind');
+    const x=word+(v>=6&&D?T('، جاي من '+D[0],', from '+D[1]):'')+(g!=null&&g>=v+8?T('، وساعات بيزيد لغاية '+Math.round(g)+' كم',', with gusts up to '+Math.round(g)+' km/h'):'')+'.';
+    out.push('<div class="card r ws"><span class="n">'+T('الرياح دلوقتي','Wind now')+'</span><span class="big"><span class="num">'+v+'</span> <small>'+T('كم في الساعة','km/h')+'</small></span><span class="x">'+esc(x)+'</span>'
+      +(D&&v>=6?'<svg class="cmp" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0a1c26" stroke="#21495c" stroke-width="2"/><g fill="#9fb8c3" font-size="9" font-weight="600" text-anchor="middle"><text x="32" y="12">'+T('ش','N')+'</text><text x="32" y="59">'+T('ج','S')+'</text><text x="56" y="35.5">'+T('ق','E')+'</text><text x="8" y="35.5">'+T('غ','W')+'</text></g><g transform="rotate('+Math.round(N.dir+180)+' 32 32)"><path d="M32 15l7 11h-4.6v22h-4.8V26H25z" fill="#7fd1c7"/></g></svg>':'')+'</div>')}
+  const sunOf=k=>{const y=w.daily.time[k];return y?w.daily.sunrise&&w.daily.sunrise[k]&&w.daily.sunset[k]?[w.daily.sunrise[k],w.daily.sunset[k]]:sunTimes(y):null};
+  let k=0,s=sunOf(0);if(s&&now>s[1]&&sunOf(1)){k=1;s=sunOf(1)}
+  const day=k?T('بكرة','tomorrow'):T('النهاردة','today');
+  if(s)out.push('<div class="card r"><span class="n">'+T('الشمس '+day,'Sun '+day)+'</span><span class="sr">'+T('الشروق','Sunrise')+'<b>'+mins(s[0],'الصبح')+'</b></span><span class="sr">'+T('الغروب','Sunset')+'<b>'+mins(s[1],'المغرب')+'</b></span></div>');
+  const y=w.daily.time[k],u=(h.uv_index||[]).map((v,j)=>({v,t:h.time[j]})).filter(q=>q.v!=null&&q.t.slice(0,10)===y),mx=Math.max(-1,...u.map(q=>q.v),k===0&&w.daily.uv_index_max?w.daily.uv_index_max[0]??-1:-1);
+  if(mx>=0&&u.length){
+    const n=Math.round(mx),L=UVL.find(q=>n<=q[0]),hot=u.filter(q=>Math.round(q.v)>=3),pk=u.reduce((a,b)=>b.v>a.v?b:a).t,past=!hot.length||(k===0&&nowKey()>hot[hot.length-1].t);
+    const x=n<3?T('مش محتاج واقي شمس.','No sun protection needed.'):past?T('وقتها عدّى، ومش محتاج واقي شمس باقي اليوم.','Its time has passed. No protection needed for the rest of the day.')
+      :hot.length<2?T('محتاج واقي شمس حوالين الساعة '+hr(pk)+'.','Use sun protection around '+hr(pk)+'.'):T('محتاج واقي شمس من '+hr(hot[0].t)+' لغاية '+hr(hot[hot.length-1].t)+'.','Use sun protection from '+hr(hot[0].t)+' to '+hr(hot[hot.length-1].t)+'.');
+    out.push('<div class="card r"><span class="n">'+T('أشعة UV '+day,'UV index '+day)+'</span><span class="big"><i style="background:'+L[3]+'"></i><span class="num">'+n+'</span> <small>'+T(L[1],L[2])+'</small></span><span class="x">'+esc(x)+'</span></div>')}
+  $('ws').innerHTML=out.join('');$('ws').hidden=$('wsh').hidden=!out.length;
+  const a=Math.round(FL.raw),b=Math.round(N.T);
+  $('tq').textContent=!FL.n?T('القياسات مش واصلة دلوقتي، فالحرارة من التوقعات بس.','No airport reports right now, so the temperature is the forecast alone.')
+    :a===b?T('دلوقتي القياسات موافقة على التوقع.','Right now the measurements agree with the forecast.'):T('دلوقتي التوقع كان بيقول '+a+'°، والقياسات خلّته '+b+'°.','Right now the forecast said '+a+'°, and the measurements made it '+b+'°.');
+}
 function today(w){            /* data saved yesterday: start it from today */
   const d=nowKey().slice(0,10),k=w.daily.time.indexOf(d),j=w.hourly.time.findIndex(t=>t.startsWith(d));if(k<=0||j<0)return w;
   const cut=(o,n)=>Object.fromEntries(Object.entries(o).map(([a,v])=>[a,Array.isArray(v)?v.slice(n):v]));
@@ -552,11 +626,14 @@ function today(w){            /* data saved yesterday: start it from today */
 }
 function build(w,aq,ts,mw,ex){
   LAST={w,aq,ts,mw,ex};w=today(w);W=w;MW=mw||null;EX=ex||{};
-  const a=assess(w,aq),now=nowSky(w,a),R=rainInfo(w),c=w.current,d=w.daily;
+  const a=assess(w,aq),now=nowSky(w,a),R=rainInfo(w),d={...w.daily};
   const aged=Date.now()-ts>36e5,hi0=Math.max(0,w.hourly.time.indexOf(nowKey()));   /* an old reading: this hour's forecast is closer than what it was then */
-  $('temp').textContent=Math.round(aged?w.hourly.temperature_2m[hi0]:c.temperature_2m)+'°';
+  const FL=felt(w,aged),deg=x=>(Math.round(x)||0)+'°';
+  {const s=[FL.now.T];for(let k=hi0;k<w.hourly.time.length&&w.hourly.time[k].slice(0,10)===d.time[0];k++)s.push(FL.at(k).T);   /* the day's high and low never contradict the hours under them */
+    d.temperature_2m_max=[Math.max(d.temperature_2m_max[0],...s),...d.temperature_2m_max.slice(1)];d.temperature_2m_min=[Math.min(d.temperature_2m_min[0],...s),...d.temperature_2m_min.slice(1)]}
+  $('temp').textContent=deg(FL.now.T);
   $('cond').textContent=nowText(now);
-  $('feel').innerHTML=aged?'':T('تحسّها ','Feels like ')+'<span class="num">'+Math.round(c.apparent_temperature)+'°</span>';
+  $('feel').innerHTML=FL.now.feel==null?'':T('تحسّها ','Feels like ')+'<span class="num">'+deg(FL.now.feel)+'</span>';
   $('hl').hidden=false;$('hl').innerHTML=T('العظمى','High')+' <b class="num">'+Math.round(d.temperature_2m_max[0])+'°</b> · '+T('الصغرى','Low')+' <b class="num">'+Math.round(d.temperature_2m_min[0])+'°</b>';
 
   /* ---------- the plain-language verdict ---------- */
@@ -592,10 +669,12 @@ function build(w,aq,ts,mw,ex){
 
   /* ---------- hour by hour ---------- */
   const h=w.hourly,i=Math.max(0,h.time.indexOf(nowKey()));let hs='';
-  for(let k=i;k<Math.min(i+24,h.time.length);k++){const ch=hourChance(k),cd=k===i?now.code:codeAt(w,a,h.time[k]),ic=icon(cd,h.is_day[k],k===i&&now.o?cd>=51:ch>=50);
+  for(let k=i;k<Math.min(i+24,h.time.length);k++){const F1=FL.at(k),ch=hourChance(k),cd=k===i?now.code:codeAt(w,a,h.time[k]),ic=icon(cd,h.is_day[k],k===i&&now.o?cd>=51:ch>=50);
     hs+='<div class="hc'+(k===i?' now':'')+'"><span class="t">'+(k===i?T('دلوقتي','Now'):esc(hr(h.time[k])))+'</span>'+use('i-'+ic)
-      +'<span class="d num">'+Math.round(h.temperature_2m[k])+'°</span><span class="p">'+(ch>=10?use('i-drop')+'<span class="num">'+ch+'%</span>':'')+'</span></div>'}
+      +'<span class="d num">'+deg(F1.T)+'</span>'+(F1.feel==null?'':'<span class="f">'+T('تحسّها ','Feels ')+'<b class="num">'+deg(F1.feel)+'</b></span>')+'<span class="p">'+(ch>=10?use('i-drop')+'<span class="num">'+ch+'%</span>':'')+'</span></div>'}
   $('hrs').innerHTML=hs;
+
+  windSun(w,FL,i);
 
   /* ---------- risk levels ---------- */
   const L=EN?['None','Moderate','High']:['مفيش','متوسط','عالي'];
@@ -687,9 +766,10 @@ function chart(){
 const SE={aqh:'Air quality',aq0:'Loading…',pnh:'Danger alerts on this phone',ttl:'Fifth Settlement Weather',load:'Loading…',chk:'Checking',say0:'Fetching measurements and forecasts from every source…',hh:'Hour by hour',rkh:'Risk level, next 48 hours',dh:'Coming days',det:'Details for the curious',
  s1:'What each source says about rain (48 hours)',s2:'The more the sources agree, the more reliable the forecast.',s3:'Rain amount and visibility, hour by hour',
  key:'<span><i style="background:#5bb8f0"></i>Rain, average of sources (mm/hour)</span><span><i style="background:#cfdde3;height:3px"></i>Visibility (km)</span><span><i style="background:var(--warn);opacity:.35"></i>Fog</span>',
+ wsh:'Wind and sun',s6:'How temperature, wind and "feels like" are worked out',s7:'We compare the forecast with what 3 airports around us measure (Cairo, Capital and Sphinx) and adjust it when it is off. "Feels like" combines temperature, humidity and wind, because wind makes it feel colder than the number.',
  s4:'How we rate the risk',s5:'Light rain: under 2.5 mm per hour. Heavy rain: 5 mm or more in 3 hours. Flood risk: 15 mm or more in a day. Fog: visibility under 1 km. Strong wind: gusts of 50 km/h or more.',
  err:'Could not update the data. Check your connection and try again.',again:'Try again',
- foot:'Fifth Settlement, New Cairo. Measured: Cairo airport reports every half hour via <a href="https://mesonet.agron.iastate.edu">Iowa State</a>, and the European satellite. Forecasts: 9 global models via <a href="https://open-meteo.com">Open-Meteo</a> (European, European AI, American, German, British, French, Canadian, Japanese and Chinese), and <a href="https://www.met.no">MET Norway</a>. These are forecasts, not official warnings; in severe weather follow the Egyptian Meteorological Authority.'};
+ foot:'Fifth Settlement, New Cairo. Measured: reports from Cairo, Capital and Sphinx airports via <a href="https://mesonet.agron.iastate.edu">Iowa State</a>, and the European satellite. Forecasts: 9 global models via <a href="https://open-meteo.com">Open-Meteo</a> (European, European AI, American, German, British, French, Canadian, Japanese and Chinese), and <a href="https://www.met.no">MET Norway</a>. These are forecasts, not official warnings; in severe weather follow the Egyptian Meteorological Authority.'};
 function applyLang(){const r=document.documentElement;r.lang=EN?'en':'ar';r.dir=EN?'ltr':'rtl';
   for(const el of document.querySelectorAll('[data-k]')){if(el.dataset.ar===undefined)el.dataset.ar=el.innerHTML;el.innerHTML=EN?SE[el.dataset.k]:el.dataset.ar}
   $('lang').textContent=EN?'ع':'EN';$('lang').setAttribute('aria-label',EN?'العربية':'English');$('ref').setAttribute('aria-label',T('تحديث','Refresh'));document.title=T('طقس التجمع','New Cairo Weather')}
@@ -741,7 +821,7 @@ document.querySelector('details.more').addEventListener('toggle',chart);
 
 /* ---------- loading. Nothing waits for anything else: the page draws with the first good forecast and is redrawn as the rest come in ---------- */
 let SEQ=0,FAILED=false,BEGAN=0;
-const SOURCES=()=>({F:[F,12],MU:[MU,12],A:[A,8],NO:[NO,8],OB:[OB,8],SAT:[SAT(),8]});   /* address, and how many seconds it gets */
+const SOURCES=()=>({F:[F,12],MU:[MU,12],A:[A,8],NO:[NO,8],OB:[OB,8],SAT:[SAT(),8],ST:[ST,8],P1:[obAt('HECP'),8],P2:[obAt('HESX'),8]});   /* address, and how many seconds it gets */
 function get(u,sec){            /* the answer, or null if it fails or is too slow. Never throws, never hangs. */
   const c=window.AbortController?new AbortController():null;
   return Promise.race([Promise.resolve().then(()=>fetch(u,c?{signal:c.signal}:undefined)).then(r=>r.ok?r.json():null).catch(()=>null),
@@ -752,10 +832,14 @@ function noData(){
   $('say').textContent=T('مقدرناش نجيب التوقعات دلوقتي، فمش عارفين الجو هيبقى إيه.','We could not get the forecast, so we cannot say what is coming.');airQ(null);
 }
 function extras(G,was){         /* what was measured, and MET Norway. What has not come yet keeps its last value. */
-  const ex={fog:was.fog,ob:was.ob,sat:was.sat};
+  const ex={fog:was.fog,ob:was.ob,sat:was.sat,st:was.st,pt:{...was.pt}};
   try{if(G.NO){const f={};for(const x of G.NO.properties.timeseries){const v=x.data.instant.details.fog_area_fraction;if(v!=null)f[new Date(x.time).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,13)+':00']=v}ex.fog=f}}catch(e){}
   try{if(G.OB&&G.OB.last_ob.raw)ex.ob={raw:G.OB.last_ob.raw,t:G.OB.last_ob.utc_valid}}catch(e){}
   try{if(G.SAT){const h=G.SAT.hourly;h.time.forEach((t,k)=>{const v=h.shortwave_radiation[k],m=h.terrestrial_radiation[k];if(v!=null&&m>=250)ex.sat={t,k:v/m}})}}catch(e){}
+  for(const k of ['OB','P1','P2'])try{const j=G[k],o=j&&j.last_ob;if(o&&o['airtemp[F]']!=null&&o['windspeed[kt]']!=null)ex.pt[j.id||'HECA']={at:o.utc_valid,T:(o['airtemp[F]']-32)/1.8,w:o['windspeed[kt]']*1.852}}catch(e){}
+  try{if(Array.isArray(G.ST)&&G.ST.length===NEAR.length+1){const mids=(h,v)=>h.time.map((_,k)=>middle(MD.map(m=>(h[v+'_'+m[0]]||[])[k])));
+    ex.st={home:(h=>({t:h.time,w:mids(h,'wind_speed_10m'),d:h.time.map((_,k)=>meanDir(MD.map(m=>(h['wind_direction_10m_'+m[0]]||[])[k])))}))(G.ST[0].hourly)};
+    NEAR.forEach((q,n)=>{const h=G.ST[n+1].hourly;ex.st[q[0]]={t:h.time,T:h.temperature_2m_best_match,w:mids(h,'wind_speed_10m')}})}}catch(e){}
   return ex;
 }
 function load(){
