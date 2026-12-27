@@ -66,7 +66,7 @@ button{font:inherit;color:inherit}
 @keyframes sp{to{transform:rotate(-360deg)}}
 </style>
 <header class="top">
-  <div><b data-k="ttl">طقس التجمع الخامس</b><span id="upd" data-k="load">جارِ التحميل…</span></div>
+  <div><b data-k="ttl">طقس التجمع الخامس</b><span id="upd" data-k="load">بنحمّل…</span></div>
   <div class="btns"><button class="ref lang" id="lang" aria-label="Language">EN</button><button class="ref" id="ref" aria-label="تحديث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button></div>
 </header>
 <div id="pntop"><section class="card pn" id="pn" hidden><b data-k="pnh">تنبيهات الخطر على الموبايل</b><p id="pnmsg"></p><div id="pnb"></div></section></div>
@@ -108,15 +108,16 @@ button{font:inherit;color:inherit}
 .vd[data-s="rain"] .chip i{background:var(--rain)}.vd[data-s="warn"] .chip i{background:var(--warn)}.vd[data-s="bad"] .chip i{background:var(--bad)}
 .vd[data-s="warn"]{border-color:var(--warn)}.vd[data-s="bad"]{border-color:var(--bad);background:#3a1f27}
 .say{font-size:clamp(21px,5.6vw,25px);font-weight:600;line-height:1.45;margin:12px 0 0;text-wrap:pretty}
+.say span{display:block}.say span+span{margin-top:12px}
 .note{color:var(--mute);font-size:14px;margin:8px 0 0}
 .tips{list-style:none;margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;gap:12px}
 .tips li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;font-size:16px;line-height:1.5}
 .tips svg{display:block;box-sizing:border-box;width:40px;height:40px;padding:9px;border-radius:12px;background:var(--deep);color:var(--ok)}
 .tips li.kw svg{color:var(--warn)}.tips li.kb svg{color:var(--bad)}.tips li.kr svg{color:var(--rain)}
 </style>
-<div class="err" id="err" role="alert"><span data-k="err">تعذّر تحديث البيانات. اتأكد من الإنترنت وجرّب تاني.</span><button id="again" data-k="again">جرّب تاني</button></div>
+<div class="err" id="err" role="alert"><span data-k="err">مش عارفين نحدّث البيانات. اتأكد من النت وجرّب تاني.</span><button id="again" data-k="again">جرّب تاني</button></div>
 <section class="card vd" id="vd" data-s="ok">
-  <span class="chip"><i></i><span id="chip" data-k="chk">جارِ الفحص</span></span>
+  <span class="chip"><i></i><span id="chip" data-k="chk">بنشوف الجو</span></span>
   <p class="say" id="say" data-k="say0">بنجيب القياسات والتوقعات من كل المصادر…</p>
   <p class="note" id="note" hidden></p>
   <p class="note" id="ob" hidden></p>
@@ -148,7 +149,7 @@ button{font:inherit;color:inherit}
 .r[data-l="2"]{border-color:var(--bad);background:#3a1f27}.r[data-l="2"] .lv i{background:var(--bad)}
 .r .x{font-size:13px;color:var(--mute);line-height:1.45}
 </style>
-<h2 data-k="rkh">مستوى الخطر خلال 48 ساعة</h2>
+<h2 data-k="rkh">الخطر في اليومين الجايين</h2>
 <section class="rk" id="rk"></section>
 
 <style>
@@ -181,7 +182,7 @@ button{font:inherit;color:inherit}
 .bl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);direction:ltr}
 </style>
 <h2 data-k="aqh">جودة الهوا</h2>
-<section class="card aq" id="aq"><div class="adv" data-k="aq0">جارِ التحميل…</div></section>
+<section class="card aq" id="aq"><div class="adv" data-k="aq0">بنحمّل…</div></section>
 
 <h2 data-k="dh">الأيام الجاية</h2>
 <section class="card days" id="days"></section>
@@ -220,19 +221,19 @@ details.more[open] summary::after{content:"−"}
 <div id="pnlow"></div>
 
 <details class="card more">
-  <summary data-k="det">التفاصيل للمهتمين</summary>
+  <summary data-k="det">تفاصيل أكتر للي يحب</summary>
   <div class="mb">
-    <h3 data-k="s1">كل مصدر بيقول إيه عن المطر (48 ساعة)</h3>
-    <p data-k="s2">كل ما المصادر تتفق أكتر، كل ما التوقع يبقى أوثق.</p>
+    <h3 data-k="s1">كل مصدر بيقول إيه عن المطر في اليومين الجايين</h3>
+    <p data-k="s2">كل ما المصادر تتفق أكتر، التوقع يبقى أضمن.</p>
     <div id="src"></div>
     <h3 data-k="s3">كمية المطر والرؤية ساعة بساعة</h3>
     <div class="fig"><svg id="ch"></svg></div>
     <div class="key" data-k="key"><span><i style="background:#5bb8f0"></i>مطر، متوسط المصادر (مم/ساعة)</span><span><i style="background:#cfdde3;height:3px"></i>الرؤية (كم)</span><span><i style="background:var(--warn);opacity:.35"></i>شبورة</span></div>
     <h3 data-k="s4">إزاي بنحدد الخطر</h3>
-    <p data-k="s5">مطر خفيف: أقل من 2.5 مم في الساعة. مطر غزير: 5 مم أو أكتر في 3 ساعات. خطر سيول: 15 مم أو أكتر في يوم. شبورة: رؤية أقل من كيلو. رياح قوية: هبّات 50 كم/س أو أكتر.</p>
+    <p data-k="s5">مطر خفيف: أقل من 2.5 مم في الساعة. مطر جامد: 5 مم أو أكتر في 3 ساعات. مطر ممكن يغرّق الشوارع: 15 مم أو أكتر في يوم. شبورة: الرؤية أقل من كيلو. رياح قوية: سرعتها توصل 50 كم في الساعة أو أكتر.</p>
   </div>
 </details>
-<p class="foot" data-k="foot">التجمع الخامس، القاهرة الجديدة. القياس الفعلي: تقرير مطار القاهرة كل نص ساعة عن طريق <a href="https://mesonet.agron.iastate.edu">Iowa State</a>، والقمر الصناعي الأوروبي. التوقعات: 9 نماذج عالمية عن طريق <a href="https://open-meteo.com">Open-Meteo</a> (الأوروبي العادي وبالذكاء الاصطناعي، والأمريكي والألماني والبريطاني والفرنسي والكندي والياباني والصيني)، و<a href="https://www.met.no">الأرصاد النرويجية</a>. دي توقعات وليست تحذيرًا رسميًا؛ في الحالات الشديدة تابع بيانات الهيئة العامة للأرصاد الجوية.</p>
+<p class="foot" data-k="foot">التجمع الخامس، القاهرة الجديدة. القياس الفعلي: تقرير مطار القاهرة كل نص ساعة عن طريق <a href="https://mesonet.agron.iastate.edu">Iowa State</a>، والقمر الصناعي الأوروبي. التوقعات: 9 نماذج عالمية عن طريق <a href="https://open-meteo.com">Open-Meteo</a> (الأوروبي العادي وبالذكاء الاصطناعي، والأمريكي والألماني والبريطاني والفرنسي والكندي والياباني والصيني)، و<a href="https://www.met.no">الأرصاد النرويجية</a>. دي توقعات مش تحذير رسمي، ولو الجو شديد تابع بيانات الهيئة العامة للأرصاد الجوية.</p>
 </div>
 
 <script>
@@ -255,19 +256,19 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let EN=false;try{EN=localStorage.getItem('nc-lang')==='en'}catch(e){}
 let LAST=null;
 const T=(a,e)=>EN?e:a;
-const WC={0:['صافي','Clear'],1:['صافي','Mostly clear'],2:['غيوم خفيفة','Partly cloudy'],3:['غيوم','Cloudy'],45:['شبورة','Fog'],48:['شبورة','Fog'],51:['رذاذ خفيف','Light drizzle'],53:['رذاذ','Drizzle'],55:['رذاذ','Drizzle'],61:['مطر خفيف','Light rain'],63:['مطر','Rain'],65:['مطر غزير','Heavy rain'],80:['زخات مطر','Showers'],81:['زخات مطر','Showers'],82:['زخات قوية','Heavy showers'],95:['عاصفة رعدية','Thunderstorm'],96:['عاصفة رعدية','Thunderstorm'],99:['عاصفة رعدية','Thunderstorm']};
+const WC={0:['صافي','Clear'],1:['صافي','Mostly clear'],2:['غيم خفيف','Partly cloudy'],3:['غيم','Cloudy'],45:['شبورة','Fog'],48:['شبورة','Fog'],51:['نقط مطر','Light drizzle'],53:['نقط مطر','Drizzle'],55:['نقط مطر','Drizzle'],61:['مطر خفيف','Light rain'],63:['مطر','Rain'],65:['مطر جامد','Heavy rain'],80:['مطر على فترات','Showers'],81:['مطر على فترات','Showers'],82:['مطر جامد على فترات','Heavy showers'],95:['رعد ومطر','Thunderstorm'],96:['رعد ومطر','Thunderstorm'],99:['رعد ومطر','Thunderstorm']};
 const wc=c=>WC[c]?WC[c][EN?1:0]:'—';
 const nowKey=()=>new Date().toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T').slice(0,13)+':00';
-const per=h=>h<4?'بالليل':h<6?'الفجر':h<12?'الصبح':h<15?'الضهر':h<18?'العصر':'بالليل';
+const per=h=>h<4?'بالليل':h<6?'الفجر':h<12?'الصبح':h<15?'الضهر':h<18?'العصر':h<19?'المغرب':'بالليل';
 const hr=t=>{const h=+t.slice(11,13);return (h%12||12)+' '+(EN?(h<12?'AM':'PM'):per(h))};
-const dayName=t=>new Date(t.slice(0,10)+'T12:00:00').toLocaleDateString(EN?'en-GB':'ar-EG',{weekday:'long'});
+const dayName=t=>{const d=new Date(t.slice(0,10)+'T12:00:00');return EN?d.toLocaleDateString('en-GB',{weekday:'long'}):['الحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][d.getDay()]};
 const dd=t=>Math.round((new Date(t.slice(0,10)+'T00:00:00Z')-new Date(nowKey().slice(0,10)+'T00:00:00Z'))/864e5);
-const dayWord=t=>EN?(['today','tomorrow','the day after tomorrow'][dd(t)]||('on '+dayName(t))):(['النهارده','بكرة','بعد بكرة'][dd(t)]||('يوم '+dayName(t)));
+const dayWord=t=>EN?(['today','tomorrow','the day after tomorrow'][dd(t)]||('on '+dayName(t))):(['النهاردة','بكرة','بعد بكرة'][dd(t)]||('يوم '+dayName(t)));
 /* in Arabic the hours after midnight belong to the night before, the way people say it */
 const addH=(t,n)=>new Date(Date.parse(t+':00Z')+n*36e5).toISOString().slice(0,16);
 const night=t=>EN?t.slice(0,10):addH(t,-4).slice(0,10);
 const clk=t=>{const h=+t.slice(11,13);return EN||h>3?hr(t):h?h+' بعد نص الليل':'12 نص الليل'};
-const dayOf=t=>{if(EN||+t.slice(11,13)>3)return dayWord(t);const n=dd(t)-1;return ['النهارده','النهارده بالليل','بكرة بالليل','بعد بكرة بالليل'][n+1]||('يوم '+dayName(addH(t,-4))+' بالليل')};
+const dayOf=t=>{if(EN||+t.slice(11,13)>3)return dayWord(t);const n=dd(t)-1;return ['النهاردة','النهاردة بالليل','بكرة بالليل','بعد بكرة بالليل'][n+1]||('يوم '+dayName(addH(t,-4))+' بالليل')};
 const when=t=>EN?hr(t)+' '+dayWord(t):dayOf(t)+' الساعة '+clk(t);
 const icon=(code,day,wet)=>{if(code>=95)return 'storm';if(wet||code>=61)return 'rain';if(code>=51)return 'drizzle';if(code===45||code===48)return 'fog';if(code===3)return 'cloud';if(code>=1&&code<=2)return day?'part':'partn';return day?'sun':'moon'};
 const use=(id,c)=>'<svg class="'+(c||'')+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -306,6 +307,8 @@ function danger(kind,src,t,i){      /* src: {source: hourly values}. An hour cou
   let hrs=[];for(let k=i;k<=last;k++){const H=has(k);if(H.length&&2*H.filter(m=>hit(m,k)).length>=H.length)hrs.push(k)}
   if(!hrs.includes(pk)){for(let k=i;k<=last;k++)if((k===pk||hit(pm,k))&&!hrs.includes(k))hrs.push(k);hrs.sort((a,b)=>a-b)}
   const runs=[];for(const k of hrs){const r=runs[runs.length-1];if(r&&k-r[1]<=JOIN+1){r[2]=r[2]||k-r[1]>1;r[1]=k}else if(k<i+HZ)runs.push([k,k,false])}
+  {const [a,b]=runs.find(([a,b])=>a<=pk&&pk<=b),x=src[pm],p=x[pk];let n=0;for(let k=a;k<=b;k++)if(x[k]!=null&&(kind==='fog'?x[k]<=p*1.02:x[k]>=p*.98))n++;
+    d.flat=n*2>b-a+1}   /* most of the spell is as bad as its worst hour: no clear peak */
   const point=kind==='fog'||kind==='dust';   /* rain and gusts are given for the hour before the stamp */
   d.spells=runs.map(([a,b,gaps])=>({from:addH(t[a],point?0:-1),to:b===last?t[b]:point?addH(t[b],1):addH(t[Math.max(b,i+1)],0),gaps,open:b===last,main:a<=pk&&pk<=b,soon:a<i+24}));
   return d;
@@ -354,22 +357,53 @@ function correctFog(d,o,src,t,i){
   if(rest.lvl===2)return {...rest,spells:[{...q,main:false},...rest.spells]};
   return {...d,lvl:1,light:true,peak:nk,val:o.vis,seen:o,spells:[{...q,main:true},...rest.spells.map(x=>({...x,main:false}))]};
 }
-/* from when to when, in words. Always "about": the sources are hourly and they shift */
+/* English: from when to when. Always "about": the sources are hourly and they shift */
 function span(q){
-  if(!q.to)return T('دلوقتي، ومش معروف هتخلص إمتى','now, and no source knows until when');
-  const a=q.from,b=q.to,nk=nowKey(),D=t=>EN?clk(t)+' '+dayOf(t):dayOf(t)+' '+clk(t);let s;
-  if(q.open)s=(a<=nk?T('دلوقتي','now'):T('من حوالي ','from about ')+D(a))+T('، ومستمرة لحد '+D(b)+' على الأقل (آخر التوقعات المتاحة)',', lasting at least until '+D(b)+' (as far as the forecast goes)');
-  else if(a<=nk)s=T('دلوقتي، ولحد حوالي ','now, until about ')+(night(b)===night(nk)?clk(b):D(b));
-  else if(night(a)===night(b))s=T(dayOf(a)+' من حوالي '+clk(a)+' لـ '+clk(b),'from about '+clk(a)+' to '+clk(b)+' '+dayOf(a));
-  else s=T('من حوالي '+D(a)+' لـ '+D(b),'from about '+D(a)+' to '+D(b));
-  return s+(q.gaps?T('، على فترات',', on and off'):'');
+  if(!q.to)return 'now, and no source knows until when';
+  const a=q.from,b=q.to,nk=nowKey(),D=t=>clk(t)+' '+dayOf(t);let s;
+  if(q.open)s=(a<=nk?'now':'from about '+D(a))+', lasting at least until '+D(b)+' (as far as the forecast goes)';
+  else if(a<=nk)s='now, until about '+(night(b)===night(nk)?clk(b):D(b));
+  else if(night(a)===night(b))s='from about '+clk(a)+' to '+clk(b)+' '+dayOf(a);
+  else s='from about '+D(a)+' to '+D(b);
+  return s+(q.gaps?', on and off':'');
 }
-function times(d){const x=d.spells,m=x.findIndex(q=>q.main);return (m+1<x.length?x.slice(m,m+2):x.slice(Math.max(0,m-1),m+1)).map(span).join(T('، وكمان ',', and again '))+(x.length>2?T('، وفيه فترات تانية غيرهم',', and at other times too'):'')}
+const pair=x=>{const m=x.findIndex(q=>q.main);return m+1<x.length?x.slice(m,m+2):x.slice(Math.max(0,m-1),m+1)};   /* the worst spell and the nearest other one */
+const times=d=>pair(d.spells).map(span).join(', and again ')+(d.spells.length>2?', and at other times too':'');
+/* Arabic: one sentence, the way a person says it: what, when it starts, until when, and the peak. What the forecast does
+   not know is left out. The alerts (tell() in check.py) say exactly the same. */
+function tell(name,d,peak=true){
+  const x=d.spells,nk=nowKey(),he=/^(مطر|تلوث)/.test(name),pick=pair(x);
+  const [starts,goes,ends,lasts,again,its]=he?['يبدأ','مستمر','هيخلص','هيطول','يرجع','ه']:['تبدأ','مستمرة','هتخلص','هتطول','ترجع','ها'];
+  const at=(t,ref)=>(night(t)===night(ref)?'':dayOf(t)+' ')+clk(t);let s='';
+  const named=some=>/ ممكن /.test(name)?name.replace(' ممكن ',some+' ممكن '):name+some;
+  pick.forEach((q,n)=>{
+    const a=q.from,b=q.to,on=a<=nk,ref=on?nk:a,short=!!b&&addH(ref,1)>=b,some=q.gaps?' على فترات':'';
+    if(n){
+      const f=pick[0],known=night(a)===night(f.from>nk?f.from:nk)&&night(a)===night(f.to||nk);
+      s+='، و'+again+' تاني'+some+' '+(known?'':dayOf(a)+' ');
+      if(q.open)s+='من '+clk(a)+(short?'':' و'+goes+' لغاية '+at(b,a)+' على الأقل');
+      else s+=short?'حوالي '+clk(a):'من '+clk(a)+' لغاية '+at(b,a);
+    }else if(on){
+      s+=named(some)+' دلوقتي';
+      if(!b)s+='، ولسه مش باين '+ends+' إمتى';
+      else if(q.open)s+=short?'':'، و'+goes+' لغاية '+at(b,ref)+' على الأقل';
+      else s+=short?'، و'+ends+' خلال ساعة تقريبًا':'، و'+goes+' لغاية '+at(b,ref)+' تقريبًا';
+    }else{
+      s+=named(some)+' '+dayOf(a);
+      if(q.open)s+='، '+starts+' تقريبًا '+clk(a)+(short?'':' و'+goes+' لغاية '+at(b,ref)+' على الأقل');
+      else s+=short?' حوالي '+clk(a)+'، ومش '+lasts+' عن ساعة':'، '+starts+' تقريبًا '+clk(a)+' ولغاية '+at(b,ref);
+    }
+    const p=d.peak;
+    if(q.main&&d.seen)s+='، والرؤية '+metres(d.val);
+    else if(q.main&&peak&&p&&!d.flat&&!short)s+=p<=nk?'، وإحنا دلوقتي في الذروة':p===a?'، والذروة في أول'+its:p>=b?'، والذروة في آخر'+its:'، والذروة '+(night(p)===night(ref)?'':dayOf(p)+' ')+'الساعة '+clk(p);
+  });
+  return (s+(x.length>2?'، وفي أوقات تانية كمان':'')).trim().replace(/(\d) (?=الضهر|الصبح|العصر|المغرب|الفجر|بالليل|نص|بعد نص)/g,'$1\u00a0');   /* keep "1 الضهر" on one line */
+}
 const metres=v=>EN?(v<1000?v+'\u00a0m':v>=9999?'over 9\u00a0km':v/1000+'\u00a0km'):v<1000?v+' متر':v===1000?'كيلو':v===1500?'كيلو ونص':v===2000?'2 كيلو':v>=9999?'أكتر من 9 كيلو':v/1000+' كيلو';
-function worst(d){if(d.seen)return T('، والرؤية المقاسة '+metres(d.val),', measured visibility '+metres(d.val));const q=d.spells.find(x=>x.main),nk=nowKey();if(addH(q.from,1)>=q.to)return '';
+function worst(d){if(d.seen)return ', measured visibility '+metres(d.val);const q=d.spells.find(x=>x.main),nk=nowKey();if(addH(q.from,1)>=q.to)return '';
   const one=d.spells.length===1&&night(q.from>nk?q.from:nk)===night(d.peak)&&night(d.peak)===night(q.to);
-  return d.peak<=nk?T('، والأشد دلوقتي',', worst now'):T('، والأشد حوالي '+(one?'':dayOf(d.peak)+' ')+clk(d.peak),', worst around '+clk(d.peak)+(one?'':' '+dayOf(d.peak)))}
-const one=d=>!d.seen&&d.of>1&&d.say.length===1?T(' (محتمل: مصدر واحد من '+d.of+')',' (possible: 1 source of '+d.of+')'):'';
+  return d.peak<=nk?', worst now':', worst around '+clk(d.peak)+(one?'':' '+dayOf(d.peak))}
+const one=d=>!d.seen&&d.of>1&&d.say.length===1?T('. ده توقع مصدر واحد من '+d.of+'، فمش أكيد',' (possible: 1 source of '+d.of+')'):'';
 /* the hour next to sunrise or sunset */
 const gold=(d,i)=>!!d&&(d[i]?d[i-1]===0||d[i+1]===0:d[i-1]===1||d[i+1]===1);
 function assess(w,aq){
@@ -408,13 +442,13 @@ const nowText=n=>wc(n.code)+(n.o&&n.o.dust?T(' وأتربة',', dust'):n.mist?T(
 function measured(w,a,n){
   const nk=nowKey(),f=a.fog0,u=sun(),on=f.spells.some(q=>q.from<=nk&&nk<q.to);
   if(!n.o){const S=sources(w,'fog'),k=w.hourly.time.indexOf(nk),y=Object.values(S).filter(v=>v[k]!=null&&v[k]<1000).length,all=Object.keys(S).length;
-    return T('مفيش قياس حديث من المطار، فده توقع مش قياس.','No fresh airport report, so this is a forecast, not a measurement.')+(y&&y<all?T(' والمصادر مختلفة: '+y+' من '+all+' شايفين شبورة دلوقتي.',' The sources differ: '+y+' of '+all+' see fog now.'):'')+(u>0?T(' بس القمر الصناعي شايف الشمس طالعة على التجمع.',' But the satellite sees sunshine over the Fifth Settlement.'):'')}
-  const sky={CLR:['صافية','clear'],FEW:['صافية تقريبًا','mostly clear'],SCT:['فيها غيوم خفيفة','partly cloudy']}[n.o.sky]||(n.o.sky?['مغيّمة','cloudy']:null),m=n.o.at.slice(14),h=+n.o.at.slice(11,13);
-  let s=T('قياس مطار القاهرة '+(h%12||12)+':'+m+' '+per(h)+': الرؤية '+metres(n.o.vis)+(sky?'، والسما '+sky[0]:'')+'.','Measured at Cairo airport, '+(h%12||12)+':'+m+' '+(h<12?'AM':'PM')+': visibility '+metres(n.o.vis)+(sky?', sky '+sky[1]:'')+'.');
-  if((u>0&&n.code<3)||(u<0&&n.code>2))s+=u>0?T(' والقمر الصناعي شايف الشمس طالعة على التجمع.',' The satellite sees sunshine over the Fifth Settlement.'):T(' والقمر الصناعي شايف التجمع مغطّي.',' The satellite sees cover over the Fifth Settlement.');
+    return T('مفيش قياس جديد من المطار، فالكلام ده توقع مش قياس.','No fresh airport report, so this is a forecast, not a measurement.')+(y&&y<all?T(' والمصادر مش متفقة: '+y+' من '+all+' شايفين شبورة دلوقتي.',' The sources differ: '+y+' of '+all+' see fog now.'):'')+(u>0?T(' بس القمر الصناعي شايف الشمس طالعة على التجمع.',' But the satellite sees sunshine over the Fifth Settlement.'):'')}
+  const sky={CLR:['صافية','clear'],FEW:['صافية تقريبًا','mostly clear'],SCT:['فيها غيم خفيف','partly cloudy']}[n.o.sky]||(n.o.sky?['مغيّمة','cloudy']:null),m=n.o.at.slice(14),h=+n.o.at.slice(11,13);
+  let s=T('مطار القاهرة قاس الرؤية الساعة '+(h%12||12)+':'+m+' '+per(h)+': '+metres(n.o.vis)+(sky?'، والسما '+sky[0]:'')+'.','Measured at Cairo airport, '+(h%12||12)+':'+m+' '+(h<12?'AM':'PM')+': visibility '+metres(n.o.vis)+(sky?', sky '+sky[1]:'')+'.');
+  if((u>0&&n.code<3)||(u<0&&n.code>2))s+=u>0?T(' والقمر الصناعي شايف الشمس طالعة على التجمع.',' The satellite sees sunshine over the Fifth Settlement.'):T(' والقمر الصناعي شايف غيم أو شبورة فوق التجمع.',' The satellite sees cover over the Fifth Settlement.');
   if(on&&n.o.vis>=1000&&!n.o.dust)s+=T(' '+(f.of<2?'التوقعات كانت شايفة':f.say.length+' من '+f.of+' مصادر كانوا متوقعين')+' شبورة أتقل، فمشينا على القياس.',' '+(f.of<2?'The forecast':f.say.length+' of '+f.of+' sources')+' expected thicker fog, so we go by the measurement.');
-  else if(!on&&n.o.vis<1000&&!n.o.dust)s+=T(' المصادر ما كانتش متوقعة ده.',' The sources did not expect this.');
-  else if(n.code<=3&&Math.abs(n.code-skyAt(w,nk))>=2)s+=T(' أغلب التوقعات شايفة '+wc(skyAt(w,nk))+'، فمشينا على القياس.',' Most forecasts say '+wc(skyAt(w,nk)).toLowerCase()+', so we go by the measurement.');
+  else if(!on&&n.o.vis<1000&&!n.o.dust)s+=T(' والمصادر ماكانتش متوقعة ده.',' The sources did not expect this.');
+  else if(n.code<=3&&Math.abs(n.code-skyAt(w,nk))>=2)s+=T(' أغلب التوقعات كانت بتقول '+wc(skyAt(w,nk))+'، فمشينا على القياس.',' Most forecasts say '+wc(skyAt(w,nk)).toLowerCase()+', so we go by the measurement.');
   return s;
 }
 /* If Open-Meteo is down: the same shape of data from MET Norway alone */
@@ -527,33 +561,33 @@ function build(w,aq,ts,mw,ex){
 
   /* ---------- the plain-language verdict ---------- */
   const parts=[],tips=[];let state='ok',chip=T('يوم هادي','Calm day'),note='';
-  const say=(ar,en,d)=>parts.push(T(ar,en)+' '+times(d)+worst(d)+one(d)+'.');
+  const say=(ar,en,d)=>parts.push((EN?en+' '+times(d)+worst(d):tell(ar,d))+one(d)+'.');
   const big=R.n&&R.n*2>=R.N, some=R.n>0&&!big;
-  if(a.rl===2){say('خطر أمطار غزيرة وغرق شوارع','Heavy rain and street flooding risk',a.rain);state='bad';chip=T('خطر','Danger')}
-  else if(a.rl===1){say('مطر غزير','Heavy rain',a.rain);state='warn';chip=T('خد بالك','Be careful')}
-  else if(big){const mod=R.pk>=2.5,st=R.cs||R.med,nk=nowKey(),lasts=R.end&&R.end>st?T(' ويستمر على فترات لحد '+when(R.end),', on and off until '+when(R.end)):'';
+  if(a.rl===2){say('مطر جامد ممكن يغرّق الشوارع','Heavy rain and street flooding risk',a.rain);state='bad';chip=T('خطر','Danger')}
+  else if(a.rl===1){say('مطر جامد','Heavy rain',a.rain);state='warn';chip=T('خد بالك','Be careful')}
+  else if(big){const mod=R.pk>=2.5,st=R.cs||R.med,nk=nowKey(),lasts=R.end&&R.end>st?T('، ومستمر على فترات لغاية '+(night(R.end)===night(st<=nk?nk:st)?clk(R.end):dayOf(R.end)+' '+clk(R.end)),', on and off until '+when(R.end)):'';
     const iz=T(mod?'متوسط':'خفيف',mod?'Moderate':'Light');
-    parts.push(st<=nk?T('مطر '+iz+' ممكن يبدأ في أي وقت دلوقتي'+lasts+'.',iz+' rain could start any time now'+lasts+'.'):T('مطر '+iz+' متوقع من حوالي '+when(st)+lasts+'.',iz+' rain expected from around '+when(st)+lasts+'.'));
-    note=T('التوقيت تقريبي، وممكن يتأخر أو يتقدم كام ساعة. التوقعات بتتحدث كل كام ساعة.','Timing is approximate and may shift by a few hours. Forecasts update every few hours.');
+    parts.push(st<=nk?T('مطر '+iz+' ممكن يبدأ في أي وقت من دلوقتي'+lasts+'.',iz+' rain could start any time now'+lasts+'.'):T('مطر '+iz+' '+dayOf(st)+'، يبدأ تقريبًا '+clk(st)+lasts+'.',iz+' rain expected from around '+when(st)+lasts+'.'));
+    note=T('المواعيد دي تقريبية، وممكن تقدّم أو تأخّر كام ساعة. والتوقعات بتتجدد كل كام ساعة.','Timing is approximate and may shift by a few hours. Forecasts update every few hours.');
     state='rain';chip=T('مطر '+iz,iz+' rain')}
-  else if(some)parts.push(T('فيه فرصة بسيطة لرشة مطر '+when(R.first)+'، بس أغلب المصادر مش شايفة مطر.','A small chance of a brief shower '+when(R.first)+', but most sources expect no rain.'));
-  if(a.fl)say(a.fog.light?'شبورة خفيفة':a.fl===2?'ضباب كثيف جدًا':'شبورة',a.fog.light?'Light fog':a.fl===2?'Very dense fog':'Fog',a.fog);
+  else if(some)parts.push(T('ممكن تنزل رشة مطر خفيفة '+when(R.first)+'، بس أغلب المصادر بتقول مفيش مطر.','A small chance of a brief shower '+when(R.first)+', but most sources expect no rain.'));
+  if(a.fl)say(a.fog.light?'شبورة خفيفة':a.fl===2?'شبورة تقيلة جدًا':'شبورة',a.fog.light?'Light fog':a.fl===2?'Very dense fog':'Fog',a.fog);
   if(a.gl)say('رياح '+(a.gl===2?'شديدة':'قوية'),(a.gl===2?'Severe':'Strong')+' winds',a.wind);
   if(a.dl)say(a.dl===2?'عاصفة ترابية':'أتربة في الجو',a.dl===2?'Dust storm':'Dusty air',a.dust);
-  if(!parts.length&&now.o&&now.code>=51){state='warn';chip=T('خد بالك','Be careful');parts.push(now.code>=95?T('في رعد في المطار دلوقتي، والمصادر ما كانتش متوقعة ده.','Thunder at the airport now, which the sources did not expect.'):T('في مطر في المطار دلوقتي، والمصادر ما كانتش متوقعة خطر.','Rain at the airport now. The sources expect no danger from it.'))}
-  if(!parts.length)parts.push(R.N?T('مفيش مطر ولا أي خطر متوقع في اليومين الجايين. الجو تمام.','No rain and no weather risk expected in the next two days.'):T('مفيش خطر متوقع في اليومين الجايين.','No weather risk expected in the next two days.'));
+  if(!parts.length&&now.o&&now.code>=51){state='warn';chip=T('خد بالك','Be careful');parts.push(now.code>=95?T('فيه رعد في المطار دلوقتي، والمصادر ماكانتش متوقعة ده.','Thunder at the airport now, which the sources did not expect.'):T('فيه مطر في المطار دلوقتي، بس المصادر مش متوقعة منه خطر.','Rain at the airport now. The sources expect no danger from it.'))}
+  if(!parts.length)parts.push(R.N?T('مفيش مطر ولا أي خطر في اليومين الجايين. الجو تمام.','No rain and no weather risk expected in the next two days.'):T('مفيش أي خطر في اليومين الجايين.','No weather risk expected in the next two days.'));
   if(a.lvl===2){state='bad';chip=T('خطر','Danger')}else if(a.lvl===1&&state!=='bad'){state='warn';chip=T('خد بالك','Be careful')}
 
-  if(a.rl===2){tips.push(['t-home','b',T('أجّل المشاوير، وما تركنش في الشوارع الواطية أو الجراجات اللي تحت الأرض.','Postpone trips, and avoid parking on low streets or in underground garages.')]);tips.push(['t-home','b',T('نضّف بلاعات السطح والجنينة قبل المطر.','Clear roof and garden drains before the rain.')])}
-  if(big||a.rl){tips.push(['t-umb','r',T('خد شمسية لو خارج.','Take an umbrella if you go out.')]);tips.push(['t-car',a.rl?'w':'r',T('سوق بهدوء، الطرق هتبقى زلقة ومية بتتجمع في الحتت الواطية.','Drive gently: roads will be slippery and water collects in low spots.')])}
-  if(a.fl)tips.push(['t-light','w',T('وقت الشبورة: نوّر الكشافات، وسيب مسافة، وقلل السرعة.','In fog: use headlights, keep your distance and slow down.')]);
-  if(a.gl)tips.push(['t-wind','w',T('اربط أو دخّل أي حاجة خفيفة على السطح والبلكونة.','Secure or bring in anything light on the roof and balcony.')]);
+  if(a.rl===2){tips.push(['t-home','b',T('أجّل المشاوير، وماتركنش في شارع واطي ولا في جراج تحت الأرض.','Postpone trips, and avoid parking on low streets or in underground garages.')]);tips.push(['t-home','b',T('نضّف بلاعات السطح والجنينة قبل المطر.','Clear roof and garden drains before the rain.')])}
+  if(big||a.rl){tips.push(['t-umb','r',T('خد شمسية لو نازل.','Take an umbrella if you go out.')]);tips.push(['t-car',a.rl?'w':'r',T('سوق بالراحة، الطريق هيزحلق والمية هتتجمع في الحتت الواطية.','Drive gently: roads will be slippery and water collects in low spots.')])}
+  if(a.fl)tips.push(['t-light','w',T('لو هتسوق في الشبورة: نوّر الكشافات، وسيب مسافة، وهدّي السرعة.','In fog: use headlights, keep your distance and slow down.')]);
+  if(a.gl)tips.push(['t-wind','w',T('اربط أو دخّل أي حاجة خفيفة في البلكونة أو على السطح.','Secure or bring in anything light on the roof and balcony.')]);
   {const av=aq&&aq.hourly&&aq.hourly.us_aqi;if(av){const ii=Math.max(0,aq.hourly.time.indexOf(nowKey()));const m12=Math.max(...av.slice(ii,ii+12).map(x=>x??0));if(m12>150)tips.push(['t-mask','b',T('الهوا هيبقى ملوث. هوّي البيت الضهر بس، واقفل الشبابيك بالليل والصبح بدري.','Air will be polluted. Air your home only around midday and keep windows shut at night and early morning.')])}}
   if(a.dl)tips.push(['t-mask','w',T('اقفل الشبابيك، والبس كمامة لو عندك حساسية.','Keep windows closed, and wear a mask if you have allergies.')]);
-  if(d.temperature_2m_min[0]<=12)tips.push(['t-coat','',T('الجو برد بالليل وبدري الصبح، البس تقيل.','Cold at night and early morning: dress warmly.')]);
-  if(!tips.length)tips.push(['t-ok','',T('يوم مناسب للخروج.','A good day to go out.')]);
-  $('vd').dataset.s=state;$('chip').textContent=chip;$('say').textContent=parts.join(' ');$('note').textContent=note;$('note').hidden=!note;$('ob').textContent=measured(w,a,now);$('ob').hidden=!!(EX.wait||EX.obWait)&&!now.o;
-  if(EX.wait){$('vd').dataset.s='ok';$('chip').textContent=T('جارِ الفحص','Checking');$('say').textContent=T('ده الجو دلوقتي، ولسه بنجيب باقي المصادر عشان نتأكد لو في خطر.','This is the weather now. The other sources are still coming in, to check for danger.');$('note').hidden=true;tips.length=0}
+  if(d.temperature_2m_min[0]<=12)tips.push(['t-coat','',T('الجو برد بالليل والصبح بدري، البس تقيل.','Cold at night and early morning: dress warmly.')]);
+  if(!tips.length)tips.push(['t-ok','',T('الجو حلو لو حابب تخرج.','A good day to go out.')]);
+  $('vd').dataset.s=state;$('chip').textContent=chip;$('say').innerHTML=parts.map(x=>'<span>'+esc(x)+'</span>').join('\n');$('note').textContent=note;$('note').hidden=!note;$('ob').textContent=measured(w,a,now);$('ob').hidden=!!(EX.wait||EX.obWait)&&!now.o;
+  if(EX.wait){$('vd').dataset.s='ok';$('chip').textContent=T('بنشوف الجو','Checking');$('say').textContent=T('ده الجو دلوقتي، ولسه بنجيب باقي المصادر عشان نشوف لو فيه خطر.','This is the weather now. The other sources are still coming in, to check for danger.');$('note').hidden=true;tips.length=0}
   $('tips').innerHTML=tips.map(x=>'<li class="'+(x[1]?'k'+x[1]:'')+'">'+use(x[0])+'<span>'+esc(x[2])+'</span></li>').join('');
 
   /* ---------- hour by hour ---------- */
@@ -565,10 +599,11 @@ function build(w,aq,ts,mw,ex){
 
   /* ---------- risk levels ---------- */
   const L=EN?['None','Moderate','High']:['مفيش','متوسط','عالي'];
-  const rk=[[T('أمطار وسيول','Rain & floods'),a.rl,a.rl===2?T('ممكن الشوارع تغرق ','Streets may flood ')+times(a.rain):a.rl?T('مية هتتجمع في الشوارع ','Water will pool on streets ')+times(a.rain):big?T('مطر خفيف، مش هيعمل مشاكل','Light rain, no trouble expected'):T('مفيش مطر يقلق','No worrying rain')],
-    [T('شبورة','Fog'),a.fl,a.fog.light?T('خفيفة ','Light, ')+times(a.fog):a.fl?T('الرؤية هتقل ','Low visibility ')+times(a.fog):T('الرؤية كويسة','Good visibility')],
-    [T('رياح','Wind'),a.gl,a.gl?T('رياح ','Wind ')+times(a.wind):!a.wind.of?T('مش متاح دلوقتي','Not available now'):T('هوا عادي','Normal breeze')],
-    [T('أتربة','Dust'),a.dl,a.dl?T('أتربة ','Dust ')+times(a.dust):!a.dust.of?T('مش متاح دلوقتي','Not available now'):T('الجو نضيف','Clean air')]];
+  const card=(ar,en,d)=>EN?en+' '+times(d):tell(ar,{...d,seen:null},false);
+  const rk=[[T('مطر وسيول','Rain & floods'),a.rl,a.rl===2?card('مطر ممكن يغرّق الشوارع','Streets may flood',a.rain):a.rl?card('مطر جامد','Water will pool on streets',a.rain):big?T('مطر خفيف، مش هيعمل مشاكل','Light rain, no trouble expected'):T('مفيش مطر يقلق','No worrying rain')],
+    [T('شبورة','Fog'),a.fl,a.fog.light?card('خفيفة','Light,',a.fog):a.fl?card('','Low visibility',a.fog):T('الرؤية كويسة','Good visibility')],
+    [T('رياح','Wind'),a.gl,a.gl?card('','Wind',a.wind):!a.wind.of?T('مش متاح دلوقتي','Not available now'):T('هوا عادي','Normal breeze')],
+    [T('أتربة','Dust'),a.dl,a.dl?card('','Dust',a.dust):!a.dust.of?T('مش متاح دلوقتي','Not available now'):T('الجو نضيف','Clean air')]];
   $('rk').innerHTML=rk.map(x=>'<div class="card r" data-l="'+x[1]+'"><span class="n">'+esc(x[0])+'</span><span class="lv"><i></i>'+L[x[1]]+'</span><span class="x">'+esc(x[2])+'</span></div>').join('');
 
   /* ---------- air quality ---------- */
@@ -577,18 +612,18 @@ function build(w,aq,ts,mw,ex){
   /* ---------- the week ---------- */
   const lo=Math.min(...d.temperature_2m_min),hi=Math.max(...d.temperature_2m_max),sp=Math.max(1,hi-lo),A1=EN?'left':'right',A2=EN?'right':'left';
   $('days').innerHTML=d.time.map((t,k)=>{const ch=dayChance(k),mn=d.temperature_2m_min[k],mx=d.temperature_2m_max[k];
-    return '<div class="dy"><b>'+(k===0?T('النهارده','Today'):k===1?T('بكرة','Tomorrow'):esc(dayName(t)))+'</b>'+use('i-'+icon(!MW&&d.weather_code[k]>=51?d.weather_code[k]:mid(Array.from({length:10},(_,x)=>skyAt(w,t+'T'+String(8+x).padStart(2,'0')+':00')))??d.weather_code[k],1,ch>=50),'ic')
+    return '<div class="dy"><b>'+(k===0?T('النهاردة','Today'):k===1?T('بكرة','Tomorrow'):esc(dayName(t)))+'</b>'+use('i-'+icon(!MW&&d.weather_code[k]>=51?d.weather_code[k]:mid(Array.from({length:10},(_,x)=>skyAt(w,t+'T'+String(8+x).padStart(2,'0')+':00')))??d.weather_code[k],1,ch>=50),'ic')
     +'<span class="p">'+(ch>=10?use('i-drop')+'<span class="num">'+ch+'%</span>':'')+'</span>'
     +'<div class="tr"><span class="lo num">'+Math.round(mn)+'°</span><div class="rg"><i style="'+A1+':'+((mn-lo)/sp*100)+'%;'+A2+':'+((hi-mx)/sp*100)+'%"></i></div><span class="num">'+Math.round(mx)+'°</span></div></div>'}).join('');
 
   /* ---------- details ---------- */
-  $('src').innerHTML=R.rows.length?R.rows.map(r=>'<div class="s'+(r.start?' w':'')+'"><div>'+esc(EN?r.ne:r.ar)+'<small>'+esc(r.en)+'</small></div><div class="st">'+(r.start?T('من ','from ')+esc(when(r.start))+' · <span class="num">'+r.tot.toFixed(1)+'</span> '+T('مم','mm'):T('مفيش مطر','No rain'))+'</div></div>').join(''):'<p>'+T('المصادر مش متاحة دلوقتي.','Sources unavailable right now.')+'</p>';
+  $('src').innerHTML=R.rows.length?R.rows.map(r=>'<div class="s'+(r.start?' w':'')+'"><div>'+esc(EN?r.ne:r.ar)+'<small>'+esc(r.en)+'</small></div><div class="st">'+(r.start?T('يبدأ ','from ')+esc(when(r.start))+' · <span class="num">'+r.tot.toFixed(1)+'</span> '+T('مم','mm'):T('مفيش مطر','No rain'))+'</div></div>').join(''):'<p>'+T('المصادر مش متاحة دلوقتي.','Sources unavailable right now.')+'</p>';
   scene(w,a.pic,now);chart();
   const old=Date.now()-ts>2*36e5;$('upd').style.color=old?'var(--warn)':'';
-  $('upd').textContent=(w.backup?T('مصدر احتياطي، ','Backup source, '):'')+(old?T('بيانات قديمة، ','Old data, '):'')+T('آخر تحديث ','Updated ')+(new Date(ts).toLocaleDateString('sv-SE',{timeZone:TZ})===nowKey().slice(0,10)?'':T('امبارح ','yesterday '))+new Date(ts).toLocaleTimeString(EN?'en-GB':'ar-EG',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+  $('upd').textContent=(w.backup?T('مصدر احتياطي، ','Backup source, '):'')+(old?T('قراءة قديمة، ','Old data, '):'')+T('آخر تحديث ','Updated ')+(new Date(ts).toLocaleDateString('sv-SE',{timeZone:TZ})===nowKey().slice(0,10)?'':T('امبارح ','yesterday '))+new Date(ts).toLocaleTimeString(EN?'en-GB':'ar-EG',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
 }
 
-const AQL=[[50,'#7fd1c7','كويس','Good'],[100,'#e8d36a','مقبول','Moderate'],[150,'#f2a33a','مش كويس للحساسين','Unhealthy for sensitive people'],[200,'#ff5a5f','ملوث','Unhealthy'],[300,'#b46ad9','ملوث جدًا','Very unhealthy'],[1e9,'#8a3b4c','خطير','Hazardous']];
+const AQL=[[50,'#7fd1c7','كويس','Good'],[100,'#e8d36a','مقبول','Moderate'],[150,'#f2a33a','يتعب أصحاب الحساسية','Unhealthy for sensitive people'],[200,'#ff5a5f','ملوث','Unhealthy'],[300,'#b46ad9','ملوث جدًا','Very unhealthy'],[1e9,'#8a3b4c','خطير','Hazardous']];
 const aqLvl=v=>AQL.findIndex(x=>v<=x[0]);
 /* What the pollution mostly is: desert dust, or smoke and exhaust. From the share of dust in all particles, averaged over 3 hours. */
 const CAUSE={dust:['أتربة جاية مع الهوا','dust carried by the wind'],smoke:['دخان وعوادم','smoke and exhaust'],mix:['خليط أتربة ودخان','a mix of dust and smoke'],ozone:['أوزون','ozone']};
@@ -603,29 +638,30 @@ function causeLine(h,i,n){
   const c=airCause(h,i);if(!c||(h.us_aqi[i]??0)<=50)return '';
   /* the next clear change within 12 hours that lasts at least 3 hours */
   let k2=null;for(let k=i+1;k<Math.min(i+12,i+n-3);k++){const x=airCause(h,k);if(x&&x!==c&&x!=='mix'&&[1,2].every(j=>airCause(h,k+j)===x)&&(h.us_aqi[k]??0)>50){k2=k;break}}
-  return '<p class="adv">'+T('السبب في الأغلب: ','Most likely cause: ')+'<b>'+T(...CAUSE[c])+'</b>'+(k2?T('، و'+when(h.time[k2])+' يبقى '+CAUSE[airCause(h,k2)][0],', then '+CAUSE[airCause(h,k2)][1]+' from '+when(h.time[k2])):'')+'.</p>';
+  return '<p class="adv">'+T('السبب غالبًا ','Most likely cause: ')+'<b>'+T(...CAUSE[c])+'</b>'+(k2?T('، وبعد كده '+when(h.time[k2])+' '+CAUSE[airCause(h,k2)][0],', then '+CAUSE[airCause(h,k2)][1]+' from '+when(h.time[k2])):'')+'.</p>';
 }
 /* the whole time of polluted air around the worst hour, small breaks included */
 function dirty(t,v,k,i){
   const go=(k,w)=>{for(;;){let x=k+w,n=0;while(n<=JOIN&&!(x>=i&&x<t.length&&v[x]>150)){x+=w;n++}if(n>JOIN)return k;k=x}},a=go(k,-1),b=go(k,1);
   let last=0;v.forEach((x,k)=>{if(x!=null)last=k});
-  return span({from:t[a],to:b>=last?t[b]:t[b+1],open:b>=last});
+  let near=0;for(let j=a;j<=b;j++)if(v[j]>=v[k]*.98)near++;const q={from:t[a],to:b>=last?t[b]:t[b+1],open:b>=last,main:true};
+  return EN?'Unhealthy '+span(q)+', worst around '+when(t[k])+'.':tell('تلوث عالي',{spells:[q],peak:t[k],flat:near*2>b-a+1})+'.';
 }
 function airQ(aq){
   const box=$('aq');
-  if(!aq||!aq.hourly||!aq.hourly.us_aqi){box.innerHTML='<p class="adv">'+T('بيانات جودة الهوا مش متاحة دلوقتي.','Air quality data is not available right now.')+'</p>';return}
+  if(!aq||!aq.hourly||!aq.hourly.us_aqi){box.innerHTML='<p class="adv">'+T('مش عارفين نجيب جودة الهوا دلوقتي.','Air quality data is not available right now.')+'</p>';return}
   const t=aq.hourly.time,v=aq.hourly.us_aqi,pm=aq.hourly.pm2_5||[],i=Math.max(0,t.indexOf(nowKey())),n=Math.min(24,t.length-i);
   const now=v[i]??0,L=aqLvl(now),c=AQL[L];
   let mx=0,mt=t[i];for(let k=i;k<i+n;k++)if((v[k]??0)>mx){mx=v[k];mt=t[k]}
   /* best 3-hour window to air the home, daytime only (7 AM - 8 PM) */
   let best=null,bv=1e9;for(let k=i;k<i+n-2;k++){const h=+t[k].slice(11,13);if(h<7||h>17)continue;const s=(v[k]??999)+(v[k+1]??999)+(v[k+2]??999);if(s<bv){bv=s;best=k}}
   const adv=L>=3?T('الهوا ملوث. قلّل الخروج والرياضة برا، واقفل الشبابيك، واللي عنده ربو يخلّي البخاخة معاه.','Air is unhealthy. Limit time and exercise outdoors, keep windows shut, and keep inhalers handy.')
-    :L===2?T('لو عندك ربو أو حساسية صدر، قلّل المجهود برا.','If you have asthma or a sensitive chest, take it easy outdoors.')
-    :L===1?T('الهوا مقبول لمعظم الناس.','Air is acceptable for most people.'):T('الهوا نضيف، مفيش قلق.','Air is clean, nothing to worry about.');
+    :L===2?T('لو عندك ربو أو حساسية في الصدر، ماتجهدش نفسك برا البيت.','If you have asthma or a sensitive chest, take it easy outdoors.')
+    :L===1?T('الهوا مقبول لأغلب الناس.','Air is acceptable for most people.'):T('الهوا نضيف، مفيش قلق.','Air is clean, nothing to worry about.');
   let html='<div class="top2"><div class="st"><i style="background:'+c[1]+'"></i>'+esc(T(c[2],c[3]))+'</div><div class="v"><b class="num">'+Math.round(now)+'</b>'+T('مؤشر الجودة','AQI')+'</div></div>'
-    +'<p class="adv">'+esc(adv)+(mx>150?' '+esc(T('ملوث ','Unhealthy ')+dirty(t,v,t.indexOf(mt),i)+T('، والأشد '+when(mt)+'.',', worst around '+when(mt)+'.')):aqLvl(mx)>L&&aqLvl(mx)>=2?' '+esc(T('ممكن يسوء '+when(mt)+'.','May worsen around '+when(mt)+'.')):'')+'</p>';
+    +'<p class="adv">'+esc(adv)+(mx>150?' '+esc(dirty(t,v,t.indexOf(mt),i)):aqLvl(mx)>L&&aqLvl(mx)>=2?' '+esc(T('وممكن يبقى أسوأ '+when(mt)+'.','May worsen around '+when(mt)+'.')):'')+'</p>';
   html+=causeLine(aq.hourly,i,n);
-  if(best!==null)html+='<div class="win">'+T('أحسن وقت تهوّي فيه البيت: ','Best time to air your home: ')+'<b>'+esc(T('من '+hr(t[best])+' لـ '+hr(t[best+3]),hr(t[best])+' – '+hr(t[best+3])))+'</b></div>';
+  if(best!==null)html+='<div class="win">'+T('أحسن وقت تهوّي فيه البيت: ','Best time to air your home: ')+'<b>'+esc(T('من '+hr(t[best])+' لغاية '+hr(t[best+3]),hr(t[best])+' – '+hr(t[best+3])))+'</b></div>';
   html+='<div class="bars">'+Array.from({length:n},(_,j)=>{const x=v[i+j]??0;return '<i style="height:'+Math.max(8,Math.min(100,x/2))+'%;background:'+AQL[aqLvl(x)][1]+'"></i>'}).join('')+'</div>'
     +'<div class="bl"><span>'+T('دلوقتي','Now')+'</span><span>+12h</span><span>+24h</span></div>';
   if(pm[i]!=null)html+='<p class="adv" style="color:var(--mute);font-size:13px">PM2.5: <span class="num">'+Math.round(pm[i])+'</span> µg/m³ · '+T('توقعات خدمة كوبرنيكوس الأوروبية للغلاف الجوي','Forecast by Copernicus Atmosphere Monitoring Service')+'</p>';
@@ -686,18 +722,18 @@ const subscribe=()=>SWR.pushManager.subscribe({userVisibleOnly:true,applicationS
 function pcard(text,on){const c=$('pn');c.hidden=false;c.classList.toggle('on',!!on);$(on?'pnlow':'pntop').appendChild(c);$('pnmsg').textContent=text;$('pnb').innerHTML=''}
 async function pushUI(){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  if(ios&&!standalone)return pcard(T('علشان التنبيهات توصلك: دوس Share تحت، وبعدين Add to Home Screen، وافتح التطبيق من الأيقونة.','To get alerts: tap Share, then Add to Home Screen, and open the app from its icon.'));
+  if(ios&&!standalone)return pcard(T('عشان التنبيهات توصلك: دوس Share تحت، وبعدين Add to Home Screen، وافتح التطبيق من الأيقونة.','To get alerts: tap Share, then Add to Home Screen, and open the app from its icon.'));
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))
-    return pcard(ios?T('الأيقونة دي قديمة، أو الموبايل محتاج iOS 16.4 أو أحدث. امسح الأيقونة، وضيفها تاني من Safari.','This icon is old, or the phone needs iOS 16.4 or later. Remove the icon and add it again from Safari.'):T('المتصفح ده مش بيدعم التنبيهات.','This browser does not support alerts.'),!ios);
-  try{SWR=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}catch(e){return pcard(T('تعذّر تشغيل التنبيهات. اقفل التطبيق وافتحه تاني.','Could not start alerts. Close the app and open it again.'))}
-  if(Notification.permission==='denied')return pcard(T('الإشعارات مقفولة. افتحها من Settings ← Notifications ← طقس التجمع.','Notifications are blocked. Turn them on in Settings › Notifications › طقس التجمع.'));
+    return pcard(ios?T('الأيقونة دي قديمة، أو الموبايل محتاج iOS 16.4 أو أحدث. امسح الأيقونة، وضيفها تاني من Safari.','This icon is old, or the phone needs iOS 16.4 or later. Remove the icon and add it again from Safari.'):T('المتصفح ده مابيشغّلش التنبيهات.','This browser does not support alerts.'),!ios);
+  try{SWR=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready}catch(e){return pcard(T('التنبيهات ما اشتغلتش. اقفل التطبيق وافتحه تاني.','Could not start alerts. Close the app and open it again.'))}
+  if(Notification.permission==='denied')return pcard(T('الإشعارات مقفولة. شغّلها من Settings ← Notifications ← طقس التجمع.','Notifications are blocked. Turn them on in Settings › Notifications › طقس التجمع.'));
   if(Notification.permission==='granted'){
     try{const known=await enroll(await SWR.pushManager.getSubscription()||await subscribe());
-      return pcard(known?T('✓ التنبيهات شغالة على الموبايل ده.','✓ Alerts are on for this phone.'):T('✓ الموبايل اتسجل. هيوصلك إشعار تأكيد في خلال ساعة أو اتنين.','✓ This phone is registered. A confirmation will arrive within an hour or two.'),true)}
-    catch(e){pcard(T('الموبايل لسه ما اتسجلش. اتأكد من الإنترنت وجرّب تاني.','This phone is not registered yet. Check your connection and try again.'));pbtn(T('جرّب تاني','Try again'),pushUI);return}
+      return pcard(known?T('✓ التنبيهات شغالة على الموبايل ده.','✓ Alerts are on for this phone.'):T('✓ الموبايل اتسجل. هيوصلك إشعار تأكيد خلال ساعة أو اتنين.','✓ This phone is registered. A confirmation will arrive within an hour or two.'),true)}
+    catch(e){pcard(T('الموبايل لسه ما اتسجلش. اتأكد من النت وجرّب تاني.','This phone is not registered yet. Check your connection and try again.'));pbtn(T('جرّب تاني','Try again'),pushUI);return}
   }
-  pcard(T('مطر جامد، سيول، شبورة، رياح: يوصلك إشعار قبلها، ومعاه ملخص الطقس.','Heavy rain, floods, fog, wind: get a notification beforehand, plus a weather summary.'));
-  const b=pbtn(T('فعّل التنبيهات','Turn on alerts'),async()=>{b.disabled=true;FRESH=true;await Notification.requestPermission();pushUI()});
+  pcard(T('قبل أي مطر جامد أو سيول أو شبورة أو رياح هيوصلك إشعار، ومعاه ملخص الطقس.','Heavy rain, floods, fog, wind: get a notification beforehand, plus a weather summary.'));
+  const b=pbtn(T('شغّل التنبيهات','Turn on alerts'),async()=>{b.disabled=true;FRESH=true;await Notification.requestPermission();pushUI()});
 }
 pushUI();
 const ro=new ResizeObserver(chart);ro.observe($('ch'));
