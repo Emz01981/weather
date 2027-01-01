@@ -378,6 +378,38 @@ function saveInc() {
   if (Y.auto && !o?.auto && o) x.made = now();
   setCfg(c => ({ incs: o ? (c.incs || []).map(i => i.id === x.id ? x : i) : [...(c.incs || []), x] })); dlg.close(); toast(o ? 'اتعدل.' : `"${name}" اتضاف كل شهر.`);
 }
+/* ---------- a goal: every installment closed by a month the person chose. All of it is an estimate. ---------- */
+const mix = t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }, mixOf = s => { const [y, m] = s.split('-').map(Number); return y * 12 + m - 1; }, mixT = i => new Date(Math.floor(i / 12), i % 12, 1).getTime();
+function rateOf(P, m, n) { if (!(P > 0) || m * n <= P * 1.002) return 0; let a = 0, b = .3; for (let i = 0; i < 50; i++) { const r = (a + b) / 2; if (m * (1 - (1 + r) ** -n) / r > P) a = r; else b = r; } return (a + b) / 2; }
+const owesNow = (x, k) => x.r ? x.m * (1 - (1 + x.r) ** -k) / x.r : x.m * k, FEE0 = .05; // what banks publish for closing one early
+const goalPlans = L => L.filter(p => p.next.length).map(p => { const P = p.t ? p.t.amt : p.orig || p.mon * p.n, n = p.t ? p.n : p.orig && p.of || p.n; return { p, m: p.mon, k: p.next.length, at: mix(p.next[0].due), r: rateOf(P, p.mon, n) }; });
+// Month by month: installments are paid as usual; the extra money, and what closed ones used to take, closes the one that still costs most.
+function goalRun(L, g, extra) {
+  const X = goalPlans(L).map(x => ({ ...x, last: x.at + x.k - 1, left: x.k })), by = mixOf(g.by), from = Math.max(mixOf(g.from), mix(now())); let pool = 0, first = null, i = mix(now());
+  const save = x => x.left * x.m - owesNow(x, x.left) * (1 + FEE0);
+  for (; i < mix(now()) + 120; i++) {
+    for (const x of X) if (x.left && i >= x.at) x.left--;
+    if (!X.some(x => x.left)) break;
+    if (i < from) continue;
+    pool += extra + X.reduce((s, x) => s + (x.shut && i <= x.last ? x.m : 0), 0);
+    for (;;) {
+      const on = X.filter(x => x.left), good = on.filter(x => save(x) > 0), c = (good.length ? good : on.filter(x => x.last > by)).filter(x => owesNow(x, x.left) * (1 + FEE0) <= pool).sort((a, b) => save(b) - save(a))[0]; if (!c) break;
+      const cost = owesNow(c, c.left) * (1 + FEE0); first ??= { p: c.p, cost, save: save(c), at: i }; pool -= cost; c.left = 0; c.shut = 1;
+    }
+    if (!X.some(x => x.left)) break;
+  }
+  return { end: i, first };
+}
+const goalNeed = (L, g) => { for (let e = 0; e <= 60000; e += 500) { const x = goalRun(L, g, e); if (x.end <= mixOf(g.by)) return { ...x, extra: e }; } return null; };
+let GC = {};
+function goalView() {
+  const g = cfg().goal, L = PL.filter(p => p.next.length); if (!g) return ''; if (!L.length) return '<div class="tip"><span class="ic">' + ic('shield') + '</span><div><h3>كل الأقساط اتقفلت</h3><p>الهدف خلص.</p></div></div>';
+  const key = JSON.stringify([g, mix(now()), L.map(p => [p.id, p.next.length, p.mon])]); if (GC.key === key) return GC.h;
+  const X = goalPlans(L), left = X.reduce((s, x) => s + owesNow(x, x.k), 0), end = Math.max(...X.map(x => x.at + x.k - 1)), by = mixOf(g.by), N = goalNeed(L, g), mY = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }), M1 = i => mY.format(mixT(i)), d = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+  const young = L.filter(p => p.made > g.at), old = young.length ? goalNeed(L.filter(p => !young.includes(p)), g) : null, more = old && N ? N.extra - old.extra : 0, f = N?.first;
+  const h = `<h3 style="margin:4px 0 0">الهدف: كله مقفول قبل آخر ${M1(by)}</h3><div class="sum">${d(`باقي من أصل الأقساط، عددهم ${n0(L.length)}`, '≈ ' + n0(left))}${d('لو سبتهم ماشيين، آخر قسط', M1(end))}${end <= by ? '' : N ? d(N.extra ? `محتاج تدفع زيادة كل شهر من ${M1(Math.max(mixOf(g.from), mix(now())))}` : 'محتاج زيادة', N.extra ? '≈ ' + n0(N.extra) : 'لأ') : d('محتاج تدفع زيادة كل شهر', 'أكتر من 60,000')}</div>${f ? `<p class="sub">أول واحد يتقفل بدري: ${esc(f.p.name)}، كريدت ${esc(f.p.on || '')}. قفله في ${monthN.format(mixT(f.at))} ≈ ${n0(f.cost)}، وبيوفر ≈ ${n0(Math.max(0, f.save))}.</p>` : ''}${young.length ? `<p class="sub"><b>${young.length === 1 ? `قسط "${esc(young[0].name)}" الجديد` : `${n0(young.length)} أقساط جديدة`} ${more > 0 ? `${young.length === 1 ? 'زوّد' : 'زوّدوا'} المطلوب ≈ ${n0(more)} في الشهر` : 'مش هيأخر الهدف'}${old && Math.max(...goalPlans(young).map(x => x.at + x.k - 1)) >= end ? `، وآخر قسط بقى ${M1(end)}` : ''}.</b></p>` : ''}<p class="sub">${f ? 'ده تقدير، برسوم قفل 5%، وقسط اللي بيتقفل بيروح لقفل اللي بعده. اسأل البنك على الرقم قبل ما تقفل، ولما تقفل واحد امسحه من هنا.' : 'ده تقدير.'}</p>`;
+  GC = { key, h }; return h;
+}
 /* ---------- paid for others too: only the person's own share is spending, and what comes back is not income ---------- */
 let OWE = { on: [], ask: null };
 const mineOf = t => typeof t.mine === 'number' ? Math.min(t.mine, t.amt) : t.amt;
@@ -676,6 +708,7 @@ function draw() {
     $('last').innerHTML = M.l.slice(0, 5).map(row).join('') || '<p class="none">مفيش حركات لسه. دوس على + وسجّل أول واحدة.</p>';
     $('incsec').hidden = !INC.length && !OWE.on.length && !OWE.ask; $('incs').innerHTML = oweAsk() + OWE.on.map(oweRow).join('') + INC.map(incRow).join('');
     const cr = APP && (PL.length || M.acc.A.some(a => a.kind === 'credit') || M.l.some(t => t.card === 'credit')); $('instsec').hidden = !cr;
+    $('goal').innerHTML = cr ? goalView() : '';
     if (cr) $('insts').innerHTML = (instCards() + PL.filter(p => !p.look).map(p => `<button class="row w" data-inst="${esc(p.id)}"><span class="ic">${ic(p.cat)}</span><span class="n">${esc(p.name)}<small>${p.next.length ? `${p.t ? `اتخصم ${p.done} من ${p.n}` : `فاضل ${p.next.length}`}، الجاي ${dShort.format(p.next[0].due)}` : 'خلص'}</small></span><span class="a">${n0(p.mon)}<small>كل شهر</small></span></button>`).join('')) || '<p class="sub">قسّطت عملية؟ دوس عليها في الحركات واختار "قسّطتها". ولو عندك قسط شغال من قبل كده، ضيفه من هنا.</p>';
     chart();
   }
