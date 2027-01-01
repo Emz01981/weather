@@ -383,7 +383,7 @@ function isBill(c, t) {
 function bills(B, l, used, { pd, sal, day1, open1, today }) {
   const m1 = t => { const d = new Date(t); d.setDate(1); return day0(d.getTime()); }, asc = l.filter(t => t.dir === 'out' && !t.fc && !t.plan && !t.inst && t.amt && !t.nob).reverse(), ask = [];
   const set = (c, due, later) => { const k = ym(due), A = c.amts || {}, P = { ...A, ...(c.was || {}) }, was = Object.keys(P).filter(x => x < k && P[x] > 0).sort().pop(); c.due = due; c.later = later; c.key = k; c.est = !A[k] && !!was; c.amt = A[k] || (was ? P[was] : 0); c.hit = null; };
-  const own = c => asc.find(t => t.cid === c.id && (t.mon || ym(t.ts)) === c.key) || asc.find(t => c.got?.[c.key] === t.id && !t.cid), mine = new Set(B.flatMap(c => Object.values(c.got || {})));
+  const own = c => c.out?.[c.key] ? { id: '', amt: c.out[c.key], ts: 0, name: '', set: 1 } : asc.find(t => t.cid === c.id && (t.mon || ym(t.ts)) === c.key) || asc.find(t => c.got?.[c.key] === t.id && !t.cid), mine = new Set(B.flatMap(c => Object.values(c.got || {})));
   for (const c of B) { let due = pd ? nextDay(1, sal.length ? open1 : day1) : m1(today), later = !!pd && !sal.length && due >= open1; const from = m1(c.made || 0); if (due < from) { due = from; later = !!pd; } set(c, due, later); }
   for (let k = 0; k < 2; k++) {
     const open = B.filter(c => !c.hit); for (const c of open) { c.hit = own(c); if (c.hit) used.add(c.hit.id); }
@@ -412,10 +412,10 @@ function billForm(c) {
   $('sheet').innerHTML = `<div class="head"><h2>${c ? esc(c.name) : 'فاتورة كل شهر'}</h2><button data-close>إقفال</button></div>
   <label for="va">${on || !c ? `مبلغ فاتورة ${monthN.format(c ? c.due : now())}` : `فاتورة ${monthN.format(c.due)} اتدفعت. مبلغها`}</label><input id="va" class="amt num" inputmode="decimal" placeholder="${c?.est ? '≈ ' + nf.format(c.amt) : 0}" autocomplete="off" value="${c?.amt && !c.est ? c.amt : ''}">
   <p class="sub" style="text-align:center">لو لسه مانزلتش سيبها فاضية.</p><label for="vn">الاسم</label><input id="vn" maxlength="40" autocomplete="off" placeholder="مثلًا: كهربا" value="${esc(c?.name || '')}">
-  <button class="go" id="billgo">${c ? 'احفظ' : 'ضيفها'}</button>${on ? `<p style="margin:24px 0 0" class="sub">لو دفعتها، اختار منين</p><div class="strip" id="vfrom" style="padding-block:8px"></div><button class="alt" id="billpaid">اتدفعت</button>` : ''}${c ? `<button class="alt red" data-rmc="${esc(c.id)}" data-shut="1">شيل الفاتورة دي من كل شهر</button>` : ''}`;
+  <button class="go" id="billgo">${c ? 'احفظ' : 'ضيفها'}</button>${on ? `<p style="margin:24px 0 0" class="sub">لو دفعتها، اختار منين</p><div class="strip" id="vfrom" style="padding-block:8px"></div><p class="sub" id="vsay"></p><button class="alt" id="billpaid">اتدفعت</button>` : c?.out?.[c.key] ? '<button class="alt" id="billopen">رجّعها، لسه مادفعتهاش</button>' : ''}${c ? `<button class="alt red" data-rmc="${esc(c.id)}" data-shut="1">شيل الفاتورة دي من كل شهر</button>` : ''}`;
   billFrom(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 }
-function billFrom() { if ($('vfrom')) $('vfrom').innerHTML = [...M.acc.A.filter(a => a.kind !== 'save' && a.on !== 'cash').map(a => [a.id, a.name]), ['cash', 'كاش']].map(([k, l]) => `<button class="pill" data-vfrom="${esc(k)}" aria-pressed="${V.from === k}">${esc(l)}</button>`).join(''); }
+function billFrom() { if ($('vfrom')) $('vfrom').innerHTML = [...M.acc.A.filter(a => a.kind !== 'save' && a.on !== 'cash').map(a => [a.id, a.name]), ['cash', 'كاش'], ['none', 'حاجة تانية']].map(([k, l]) => `<button class="pill" data-vfrom="${esc(k)}" aria-pressed="${V.from === k}">${esc(l)}</button>`).join(''); if ($('vsay')) $('vsay').textContent = V.from === 'none' ? 'هنقفل الفاتورة من غير ما ننقص أي رصيد.' : ''; }
 function saveBill(pay) {
   const c = V.c, amt = num($('va').value), name = $('vn').value.trim(), paid = amt || c?.amt || 0; if (!name) { $('vn').focus(); return toast('اكتب اسمها، عشان تعرفها.'); }
   if (pay && !paid) { $('va').focus(); return toast('اكتب المبلغ الأول.'); } if (pay && !V.from) return toast('اختار دفعتها منين.');
@@ -423,6 +423,7 @@ function saveBill(pay) {
   const fit = x => { const amts = { ...(x.amts || {}) }; if (amt) amts[key] = amt; else if (!pay && !c?.paid) delete amts[key]; return { ...x, name, amts }; };
   if (c && (name !== c.name || amt !== (c.est ? 0 : c.amt))) setCfg(o => ({ commits: o.commits.map(x => x.id === id ? fit(x) : x) })); else if (!c) setCfg(o => ({ commits: [...o.commits, fit({ id, vary: 1, cat: 'bills', made: now() })] }));
   dlg.close(); if (!pay) return toast(c ? 'اتحفظ.' : `"${name}" اتضافت كل شهر.`, c ? undefined : () => put('cfg-' + m, () => prev || null));
+  if (V.from === 'none') { const now1 = docs['cfg-' + m]; setCfg(o => ({ commits: o.commits.map(x => x.id === id ? { ...x, out: { ...(x.out || {}), [key]: paid } } : x) })); return toast('تمام، الفاتورة اتدفعت.', () => put('cfg-' + m, () => now1 || null)); }
   const a = M.acc.A.find(a => a.id === V.from);
   addTx({ ts: now(), amt: paid, name, cat: 'bills', dir: 'out', pay: V.from === 'cash' ? 'cash' : 'card', src: 'man', cid: id, mon: key, ...(a ? a.kind === 'credit' ? { card: 'credit', bank: a.on } : { ac: a.id, ...(BANKS.includes(a.on) ? { bank: a.on } : {}) } : {}) });
 }
@@ -449,6 +450,8 @@ function subs(c, l, from, today) {
 // A monthly item may have a last month; after it, it stops by itself and only waits to be brought back.
 const ym = t => iso(t).slice(0, 7), ended = (c, due) => !!c.last && ym(due) > c.last, lastSay = c => `${c.maybe ? 'غالبًا ' : ''}آخر شهر ${monthY.format(dayOf(c.last + '-01'))}`;
 const near = (a, b) => Math.abs(a - b) <= Math.max(20, b * .05);
+// A monthly item can name the company it is paid to, under every name its texts may use.
+const paysTo = (c, t) => !!c.who && c.who.some(w => new RegExp(`(^|[^\\p{L}])${w.replace(/[^\p{L}\d ]/gu, '')}([^\\p{L}]|$)`, 'iu').test(t.name || ''));
 const samePlace = (a, b) => { const x = Reader.key(a), y = Reader.key(b); return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
 function model() {
   const l = all(), today = day0(now()), C = cfg(), sal = [], acc = accounts(l); wallet = acc.A.some(a => a.kind === 'spend' && a.on === 'cash');
@@ -498,7 +501,7 @@ function model() {
     if (pd) {
       let due = nextDay(c.day, sal.length ? open1 : day1), later = !sal.length && due >= open1; if (due < day1) { due = nextDay(c.day, plus(due, 1)); later = true; }
       if (ended(c, due)) return { ...c, over: true, share: 0, due };
-      const hit = l.find(t => !used.has(t.id) && !t.plan && t.dir === 'out' && t.ts >= plus(due, -6) && (t.cid ? t.cid === c.id : t.cat === c.cat && near(t.amt, c.amt))); if (hit) used.add(hit.id);
+      const X = l.filter(t => !used.has(t.id) && !t.plan && t.dir === 'out' && t.ts >= plus(due, -6) && (t.cid ? t.cid === c.id : (t.cat === c.cat || paysTo(c, t)) && near(t.amt, c.amt))), hit = X.find(t => t.cid || paysTo(c, t)) || X[0]; if (hit) { used.add(hit.id); if (hit.cat === 'other' && !hit.set && paysTo(c, hit)) hit.cat = c.cat; }
       return { ...c, share: later ? 0 : c.amt, later, paid: !!hit, due };
     }
     const d = new Date(start), lim = x => new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); let due = new Date(d.getFullYear(), d.getMonth(), 1); due.setDate(Math.min(c.day, lim(due)));
@@ -571,7 +574,7 @@ const comRow = c => c.card ? `<div class="row w"><span class="ic">${ic('card')}<
   : c.lines ? `<button class="row w" data-com="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.due < day0(now()) ? 'كان معاده ' : 'الجاي '}${dShort.format(c.due)}: ${esc(c.L.filter(x => x.due === c.due).map(x => x.name).join(' و'))}${c.onCard ? `. على كريدت ${esc(c.bank)}، مش بينقص رقم اليوم` : ''}</small></span><span class="a">${n0(c.amt)}<small>كل شهر</small></span></button>`
   : c.onCard ? `<button class="row w" data-com="${esc(c.id)}"><span class="ic">${ic(c.cat)}</span><span class="n">${esc(c.name)}<small>${c.cur && c.amt ? `≈ ${n0(c.amt)} جنيه، ` : ''}${c.day ? `${dShort.format(c.due)}، ` : ''}على كريدت ${esc(c.bank)}، مش بينقص رقم اليوم${c.day ? '' : '. يومه هيتحدد من أول رسالة'}</small></span><span class="a">${c.cur ? esc(money(c.fa, c.cur)) : n0(c.amt)}</span></button>`
   : c.cur ? `<div class="row w"><span class="ic">${ic(c.cat)}</span><button class="n" data-com="${esc(c.id)}">${esc(c.name)}<small>${esc(money(c.fa, c.cur))} كل شهر${c.amt ? `، ≈ ${n0(c.amt)} جنيه` : ''}${c.later ? '، من المرتب الجاي' : c.day ? '، ' + dShort.format(c.due) : ''}</small></button><button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`
-  : `<div class="row${APP ? ' w' : ''}"><span class="ic">${ic(c.cat)}</span>${APP ? `<button class="n" data-com="${esc(c.id)}">` : '<span class="n">'}${esc(c.name)}<small>${c.later ? `${n0(c.amt)} جنيه كل شهر، من المرتب الجاي` : `${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر`}${c.last ? `. ${lastSay(c)}` : ''}</small>${APP ? '</button>' : '</span>'}<button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
+  : `<div class="row${APP ? ' w' : ''}"><span class="ic">${ic(c.cat)}</span>${APP ? `<button class="n" data-com="${esc(c.id)}">` : '<span class="n">'}${esc(c.name)}<small>${c.later ? `${n0(c.amt)} جنيه كل شهر، من المرتب الجاي` : `${dShort.format(c.due)}، ${n0(c.amt)} جنيه، كل شهر`}${c.who ? '. مع ' + esc(c.who[0]) : ''}${c.last ? `. ${lastSay(c)}` : ''}</small>${APP ? '</button>' : '</span>'}<button class="pill" data-pay="${esc(c.id)}">اتدفع</button></div>`;
 function draw() {
   fresh(); M = model(); const real = mode() === 'real', { T } = M, empty = !M.cur.length && !M.l.length;
   $('tag').hidden = real;
@@ -778,7 +781,7 @@ function savePlan() {
   if (!name) { $('pn').focus(); return toast('اكتب اسمه، عشان تعرفه.'); }
   if (L.kind === 'month') {
     const [card, bank] = L.from.split('|'), day = Math.round(num($('pm').value)), blank = card === 'credit' && !$('pm').value.trim(); if (!blank && (day < 1 || day > 31)) { $('pm').focus(); return toast('اكتب اليوم من 1 لـ 31.'); }
-    const id = L.com?.id || 'c' + Date.now().toString(36), x = { id, name, day: blank ? 0 : day, cat, ...(L.cur === 'EGP' ? { amt: v.amt } : { cur: L.cur, fa: v.amt }), ...(card ? { card, bank } : {}), ...($('pl').value ? { last: $('pl').value, ...(L.maybe ? { maybe: 1 } : {}) } : {}) };
+    const id = L.com?.id || 'c' + Date.now().toString(36), x = { id, name, day: blank ? 0 : day, cat, ...(L.com?.who ? { who: L.com.who } : {}), ...(L.cur === 'EGP' ? { amt: v.amt } : { cur: L.cur, fa: v.amt }), ...(card ? { card, bank } : {}), ...($('pl').value ? { last: $('pl').value, ...(L.maybe ? { maybe: 1 } : {}) } : {}) };
     setCfg(c => ({ commits: L.com ? c.commits.map(o => o.id === id ? x : o) : [...c.commits, x] })); dlg.close(); return toast(L.com ? 'اتعدل.' : `"${name}" اتضاف كل شهر.`);
   }
   if (!v.due) { $('pd').focus(); return toast('اختار معاد الدفع.'); }
@@ -1020,7 +1023,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'copycode' && setup?.c) navigator.clipboard.writeText(setup.c).then(() => toast('اتنسخ. افتح الأبلكيشن والصقه.'), () => toast('ماتنسخش. جرّب تاني.'));
   else if (b.id === 'addlater' || b.id === 'addonce') plan();
   else if (d.once) { const o = M.once.find(o => o.id === d.once); if (o) plan(o); }
-  else if (b.id === 'addbill') billForm(); else if (b.id === 'billgo') saveBill(); else if (b.id === 'billpaid') saveBill(1); else if (d.vfrom) { V.from = d.vfrom; billFrom(); }
+  else if (b.id === 'addbill') billForm(); else if (b.id === 'billgo') saveBill(); else if (b.id === 'billpaid') saveBill(1); else if (b.id === 'billopen') { const { id, key } = V.c; setCfg(o => ({ commits: o.commits.map(x => { if (x.id !== id) return x; const { [key]: _, ...out } = x.out || {}; return { ...x, out }; }) })); dlg.close(); toast('رجعت في "لسه هيتدفع".'); } else if (d.vfrom) { V.from = d.vfrom; billFrom(); }
   else if (d.tie) { const t = M.l.find(x => x.id === d.x), c = M.coms.find(c => c.id === d.tie); if (t) { if (dlg.open) dlg.close(); billTie(t, c ? { cid: c.id, mon: c.key, cat: 'bills' } : { nob: 1, cid: '', mon: '' }); } }
   else if (b.id === 'addmonth') plan(null, { kind: 'month' });
   else if (d.com) { const c = cfg().commits.find(c => c.id === d.com); if (c?.lines) group(c.id); else if (c?.vary) billForm(M.coms.find(x => x.id === c.id)); else if (c) plan(null, { com: c }); }
