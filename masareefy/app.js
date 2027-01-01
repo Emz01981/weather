@@ -371,14 +371,14 @@ function saveInc() {
   setCfg(c => ({ incs: o ? (c.incs || []).map(i => i.id === x.id ? x : i) : [...(c.incs || []), x] })); dlg.close(); toast(o ? 'اتعدل.' : `"${name}" اتضاف كل شهر.`);
 }
 /* ---------- bills that come every month with a different amount: known by who sends them, not by how much ---------- */
-const PROV = [['we', /(^|[^a-z])we([^a-z]|$)|te ?data|telecom egypt|المصرية للاتصالات|تي ?داتا/i], ['orange', /orange|[اأ]و?ر[اي]?نج/i], ['etisalat', /etisalat|اتصالات|(^|[^a-z])e& ?|e ?and money/i], ['vodafone', /vodafone|فودافون/i], ['elec', /electric|كهرب/i], ['gas', /petrotrade|بترو ?تريد|natgas|town ?gas|egypt ?gas|natural gas|غاز/i], ['water', /(^|[^a-z])water (co|bill)|مياه|(^|\s)(ال)?ميه(\s|$)/i]];
+const PROV = [['we', /(^|[^a-z])we([^a-z]|$)|te ?data|telecom egypt|المصرية للاتصالات|تي ?داتا/i], ['orange', /orange|[اأ]و?ر[اي]?نج/i], ['etisalat', /etisalat|اتصالات|bill payment et([^a-z]|$)|(^|[^a-z])e& ?|e ?and money/i], ['vodafone', /vodafone|فودافون/i], ['elec', /electric|كهرب/i], ['gas', /petrotrade|بترو ?تريد|natgas|town ?gas|egypt ?gas|natural gas|غاز/i], ['water', /(^|[^a-z])water (co|bill)|مياه|(^|\s)(ال)?ميه(\s|$)/i]];
 const provOf = n => /station|محط|بنزين|fuel|sparkling/i.test(n || '') ? '' : (PROV.find(x => x[1].test(n || '')) || [''])[0];
 const lineOf = n => /mobile|موب[اي]|محمول/i.test(n) ? 'mob' : /(^|[^a-z])(air ?)?net|internet|adsl|dsl|fv|[اإ]نترن|ارضي|أرضي/i.test(n) ? 'net' : '';
 // 2: surely this bill. 1: maybe, so ask. 0: no.
 function isBill(c, t) {
   const a = provOf(c.name), b = provOf(t.name), v = c.amt, off = v ? Math.abs(t.amt - v) : 0;
   if (a && b ? a === b && !(lineOf(c.name) && lineOf(t.name) && lineOf(c.name) !== lineOf(t.name)) : samePlace(t.name, c.name)) return !v || (c.est ? t.amt > v * .5 && t.amt < v * 2 : off <= Math.max(20, v * .1)) ? 2 : 1;
-  return !b && !c.est && v && off < 1 && ['bills', 'other'].includes(t.cat) ? 1 : 0;
+  return !b && !c.est && v && ['bills', 'other'].includes(t.cat) && (off < 1 || /bill ?pay|فاتور/i.test(t.name || '') && off <= v * .1) ? 1 : 0;
 }
 // Each month's bill: its typed amount, or about what the last one was, until the payment shows up.
 function bills(B, l, used, { pd, sal, day1, open1, today }) {
