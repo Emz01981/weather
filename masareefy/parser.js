@@ -62,8 +62,8 @@ var Reader = (function () {
   var CATS = [
     ['food', /talabat|طلبات|elmenus|otlob|mcdonald|kfc|pizza|burger|restaurant|\brest\b|\brast\b|cafe|coffee|starbucks|costa|cilantro|مطعم|كافيه|قهوة|قهوه|شاورما|كشري|فطار|غدا|عشا|اكل|أكل/i],
     ['home', /breadfast|instashop|carrefour|كارفور|fathalla|hyper|market|spinneys|gourmet|seoudi|metro mark|kazyon|كازيون|\bbim\b|بيم|oscar|سوبر|ماركت|بقاله|بقالة|خضار|فاكهة|فاكهه|لحمه|لحمة|جزار|فراخ|عيش/i],
-    ['car', /uber|didi|careem|indrive|اوبر|أوبر|كريم|chillout|wataniya|وطنيه|وطنية|total ?energies|\btotal\b|mobil|fuel|petrol|بنزين|موقف|ركنه|ركنة|parking|تاكسي|مواصلات|مترو/i],
-    ['bills', /ngov|anthropic|claude|openai|chatgpt|icloud|microsoft|adobe|autodesk|vodafone|فودافون|orange|اورنج|etisalat|e&|\bwe\b|te data|fawry|فوري|electric|كهربا|كهرباء|مياه|غاز|انترنت|إنترنت|فاتوره|فاتورة|recharge|شحن/i],
+    ['car', /uber|didi|careem|indrive|اوبر|أوبر|كريم|chillout|wataniya|وطنيه|وطنية|total ?energies|\btotal\b|\bmobil\b|fuel|petrol|بنزين|موقف|ركنه|ركنة|parking|تاكسي|مواصلات|مترو/i],
+    ['bills', /ngov|anthropic|claude|openai|chatgpt|icloud|microsoft|adobe|autodesk|vodafone|فودافون|orange|اورنج|أورنج|اورانج|أورانج|petrotrade|اتصالات|etisalat|e&|\bwe\b|te data|fawry|فوري|electric|كهربا|كهرباء|مياه|غاز|انترنت|إنترنت|فاتوره|فاتورة|recharge|شحن/i],
     ['health', /pharma|صيدلي|clinic|عياده|عيادة|hospital|مستشفي|مستشفى|lab|معمل|دكتور|vezeeta|دوا/i],
     ['school', /school|مدرس|جامعة|جامعه|university|\bauc\b|course|كورس|درس|academy|nursery|حضانه|حضانة/i],
     ['fun', /netflix|spotify|shahid|شاهد|watch ?it|apple\.com|google|steam|playstation|vox|cinema|سينما|نادي|club|osn/i],
